@@ -1,0 +1,9 @@
+# Keep Docker build context small for production builds.
+#
+# Stream externalizes mediasoup (native worker), so we COPY a precomputed minimal runtime tree:
+#   node_modules_runtime/ -> /usr/src/app/node_modules/
+#
+# Avoid sending the full host/CI node_modules into the build context.
+node_modules/
+
+

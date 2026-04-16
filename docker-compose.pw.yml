@@ -1,0 +1,395 @@
+# Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved.
+# Created by: Christian Larcomb
+# This file is part of PubSub and is licensed under the GNU AGPLv3.
+# See the LICENSE file in the root directory or <https://www.gnu.org/licenses/>.
+#
+# PLAYWRIGHT DEVELOPMENT DOCKER COMPOSE
+# Used for End-to-End testing with specific environment variables to bypass
+# certain security checks (hCaptcha, Email Verification) for testing purposes.
+#
+## PORT TABLE ##
+# Service | Port
+# ------------------------
+# -- Internal
+# CORE    | 43000
+# STREAM  | 43010
+# MDBIN   | 43020
+# CRYPTO  | 43030
+# CDNIN   | 43040
+# SESSION | 43050
+# CHAT    | 43060
+# PAYIN   | 43070
+# -- External Services
+# MDB     | 43080
+# CDN     | 43090
+
+services:
+
+  # Reverse Character
+  proxy:
+    image: proxy:pw-test
+    container_name: pubsub-proxy-pw
+    build:
+      context:    ./proxy
+      dockerfile: Dockerfile.pw
+    ports:
+      # node access
+      - "443:443"     #client
+      - "43001:43000" #core
+      - "43011:43010" #stream
+      - "43051:43050" #session
+      - "43061:43060" #chat
+      - "43091:43090" #cdn
+    env_file:
+      - ./proxy/.e2e.env
+    environment:
+      # addresses
+      - API_CLIENT_ADDR=client
+      - API_CORE_ADDR=core
+      - API_STREAM_ADDR=stream
+      - API_MDBIN_ADDR=mdbin
+      - API_CRYPTO_ADDR=crypto
+      - API_PAYIN_ADDR=payin
+      - API_CDNIN_ADDR=cdnin
+      - API_SESSION_ADDR=session
+      - API_CHAT_ADDR=chat
+      - API_CDN_ADDR=cdn
+      # ports
+      - API_CLIENT_PORT=80
+      - API_CORE_PORT=43000
+      - API_STREAM_PORT=43010
+      - API_MDBIN_PORT=43020
+      - API_CRYPTO_PORT=43030
+      - API_CDNIN_PORT=43040
+      - API_SESSION_PORT=43050
+      - API_CHAT_PORT=43060
+      - API_PAYIN_PORT=43070
+      - API_MDB_PORT=43080
+      - API_CDN_PORT=43090
+    networks:
+      - client
+      - backend
+      - interface
+
+# --- cli ---
+  
+  # React Application
+  client:
+    image: client:pw-test
+    container_name: pubsub-client-pw
+    build:
+      context:    .
+      dockerfile: client/Dockerfile.pw
+    ports:
+      - "80:80"
+    env_file:
+      - ./client/.e2e.env
+    # Note: React environment variables are set at BUILD TIME in Dockerfile.pw
+    # Runtime environment variables don't work for React apps (vars are baked into bundle)
+    # All REACT_APP_* variables are defined in Dockerfile.pw build stage
+    networks:
+      - client
+
+# --- api ---
+
+  # API | Central Processing Service
+  # Core has no hard dependencies - it will retry internally to fetch data from other nodes as they become available.
+  # Core communicates with MDBIN, Crypto, Session, CDNIN, PayIn, Chat, and Stream, but can start without them.
+  core:
+    image: core:pw-test
+    container_name: pubsub-core-pw
+    build:
+      context:    ./api
+      dockerfile: core/Dockerfile.dev
+    env_file:
+      - ./api/core/.e2e.env
+    environment:
+      - API_PLAYWRIGHT_MODE=true
+      - API_CORE_ADDR=core
+      - API_MDBIN_ADDR=mdbin
+      - API_CRYPTO_ADDR=crypto
+      - API_PAYIN_ADDR=payin
+      - API_CDNIN_ADDR=cdnin
+      - API_SESSION_ADDR=session
+      - API_CHAT_ADDR=chat
+      - API_STREAM_ADDR=stream
+    # Note: Core has no hard dependencies - it will retry internally to communicate with other nodes
+    # Core's aggregate healthcheck may report DEGRADED if dependent nodes are down, but Core itself will function.
+    ports:
+      - "43000:43000"
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f http://localhost:43000/api/v1/core/healthcheck/all || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+
+  # API | Cryptographic Service
+  crypto:
+    image: crypto:pw-test
+    container_name: pubsub-crypto-pw
+    build:
+      context:    ./api
+      dockerfile: crypto/Dockerfile.dev
+    env_file:
+      - ./api/crypto/.e2e.env
+    environment:
+      - API_CRYPTO_ADDR=crypto
+    ports:
+      - "43030:43030"
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: REPLACE' http://localhost:43030/api/v1/crypto/healthcheck || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  # API | Session Management Service
+  # Session has no hard dependencies - it will retry internally to fetch data from MDBIN as it becomes available.
+  session:
+    image: session:pw-test
+    container_name: pubsub-session-pw
+    build:
+      context:    ./api
+      dockerfile: session/Dockerfile.dev
+    env_file:
+      - ./api/session/.e2e.env
+    environment:
+      - API_VOICE_ADDR=voice
+      - API_MDBIN_ADDR=mdbin
+      - API_SESSION_ADDR=session
+      - API_CHAT_ADDR=chat
+      - API_CRYPTO_ADDR=crypto
+      - API_PAYIN_ADDR=payin
+    ports:
+      - "43050:43050"
+    networks:
+      - backend
+    # Note: Session will retry internally to fetch data from MDBIN, but can start without it
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: REPLACE' http://localhost:43050/api/v1/session/healthcheck/ || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+
+  # API | MDB Interface
+  mdbin:
+    image: mdbin:pw-test
+    container_name: pubsub-mdbin-pw
+    build:
+      context:    ./api
+      dockerfile: mdbin/Dockerfile.dev
+    env_file:
+      - ./api/mdbin/.e2e.env
+    environment:
+      - API_PLAYWRIGHT_MODE=true
+      - API_MDBIN_ADDR=mdbin
+      - API_CRYPTO_ADDR=crypto
+      - API_MDB_ADDR=mdb
+    ports:
+      - "43020:43020"
+    networks:
+      - backend
+      - interface
+    depends_on:
+      mdb:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: REPLACE' http://localhost:43020/api/v1/mdbin/healthcheck || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+
+  # API | Content Delivery Network Interface
+  cdnin:
+    image: cdnin:pw-test
+    container_name: pubsub-cdnin-pw
+    build:
+      context:    ./api
+      dockerfile: cdnin/Dockerfile.dev
+    env_file:
+      - ./api/cdnin/.e2e.env
+    environment:
+      - API_CDNIN_ADDR=cdnin
+      - API_CDN_ADDR=cdn
+    ports:
+      - "43040:43040"
+    networks:
+      - backend
+      - interface
+    depends_on:
+      cdn:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: REPLACE' http://localhost:43040/api/v1/cdnin/healthcheck/ || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  # API | Stream Service
+  # Stream has no hard dependencies - it will retry internally to fetch data from Session as it becomes available.
+  stream:
+    image: stream:pw-test
+    container_name: pubsub-stream-pw
+    build:
+      context:    ./api
+      dockerfile: stream/Dockerfile.dev
+    env_file:
+      - ./api/stream/.e2e.env
+    environment:
+      - API_STREAM_ADDR=stream
+      - API_CRYPTO_ADDR=crypto
+      - API_SESSION_ADDR=session
+    ports:
+      - "43010:43010"
+      # Reduced UDP port range (45000-45100) for E2E testing only
+      # E2E tests do not require the full WebRTC port range (45000-49999)
+      # This smaller range is sufficient for testing and avoids port conflicts
+      - 45000-45100:45000-45100/udp
+    networks:
+      - backend
+    # Note: Stream will retry internally to fetch data from Session, but can start without it
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: REPLACE' http://localhost:43010/api/v1/stream/healthcheck/ || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+
+  # API | Chat Service
+  # Chat has no hard dependencies - it will retry internally to fetch data from Session as it becomes available.
+  chat:
+    image: chat:pw-test
+    container_name: pubsub-chat-pw
+    build:
+      context:    ./api
+      dockerfile: chat/Dockerfile.dev
+    env_file:
+      - ./api/chat/.e2e.env
+    environment:
+      - API_CHAT_ADDR=chat
+      - API_CRYPTO_ADDR=crypto
+      - API_SESSION_ADDR=session
+    ports:
+      - "43060:43060"
+    networks:
+      - backend
+    # Note: Chat will retry internally to fetch data from Session, but can start without it
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: REPLACE' http://localhost:43060/api/v1/chat/healthcheck/ || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+
+  # API | Transactionary Service
+  # PayIn has no hard dependencies - it will retry internally to fetch data from MDBIN and Session as they become available.
+  payin:
+    image: payin:pw-test
+    container_name: pubsub-payin-pw
+    build:
+      context:    ./api
+      dockerfile: payin/Dockerfile.dev
+    env_file:
+      - ./api/payin/.e2e.env
+    environment:
+      - API_MDBIN_ADDR=mdbin
+      - API_CRYPTO_ADDR=crypto
+      - API_SESSION_ADDR=session
+      - API_PAYIN_ADDR=payin
+    ports:
+      - "43070:43070"
+    networks:
+      - backend
+    # Note: PayIn will retry internally to fetch data from MDBIN and Session, but can start without them
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: REPLACE' http://localhost:43070/api/v1/payin/healthcheck/ || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+
+  # --- Semi-External Services ---
+  # API | MongoDB (MDB)
+  mdb:
+    image: mdb:pw-test
+    container_name: pubsub-mdb-pw
+    build:
+      context:    ./api
+      dockerfile: mdb/Dockerfile.dev
+    env_file:
+      - ./api/mdb/.e2e.env
+    environment:
+      - API_PLAYWRIGHT_MODE=true
+    ports:
+      - "43080:43080"
+    networks:
+      - interface
+    healthcheck:
+      # mongo image does not ship with netcat; use mongosh to verify the daemon is accepting connections.
+      # "hello" does not require auth, so this works both before and after auth is enabled.
+      test: ["CMD", "sh", "-c", "pgrep -f mongod >/dev/null && mongosh --quiet --port 43080 --eval 'db.adminCommand({ hello: 1 })' >/dev/null 2>&1 || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 60s
+
+  # API | Content Delivery Network Interface
+  cdn:
+    image: cdn:pw-test
+    container_name: pubsub-cdn-pw
+    build:
+      context:    ./api
+      dockerfile: cdn/Dockerfile.dev
+    env_file:
+      - ./api/cdn/.e2e.env
+    environment:
+      - API_CDN_ADDR=cdn
+    ports:
+      - "43090:43090"
+    # read_only: true - service is ephimeral for testing purposes
+    tmpfs:
+      - /tmp:size=256m
+    networks:
+      - interface
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f http://localhost:43090/api/v1/cdn/healthcheck/ || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+
+  playwright:
+    build:
+      context: ./api/test/e2e
+      dockerfile: Dockerfile
+    container_name: pubsub-playwright-pw
+    profiles:
+      - test
+    depends_on:  # Wait for all services to be ready
+      - core
+      - mdbin
+      - crypto
+      - session
+      - cdnin
+      - client
+    networks:  # Join all networks for DNS resolution
+      - client
+      - backend
+      - interface
+
+networks:
+  client:
+    driver: "bridge"
+  backend:
+    driver: "bridge"
+  interface:
+    driver: "bridge"

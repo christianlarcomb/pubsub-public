@@ -1,0 +1,79 @@
+# Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved.
+# Created by: Christian Larcomb
+# This file is part of PubSub and is licensed under the GNU AGPLv3.
+# See the LICENSE file in the root directory or <https://www.gnu.org/licenses/>.
+
+# Note: Base image is pinned by digest; avoid constant `--platform` for better portability/linting.
+# Build context should be: api/ (parent directory)
+
+# Stage 1: Build webpack bundle
+FROM node:24.12.0-slim@sha256:9c57900934cd12233468fc113e26ea4ae0ace5fc64b43a4e748ab6c0dcb8a920 AS builder
+WORKDIR /usr/src/app
+# Copy _ps_modules_ (shared modules) - webpack resolves ../_ps_modules_/node_modules
+# Copy to parent of WORKDIR so path.resolve(__dirname, "../_ps_modules_/node_modules") works
+COPY _ps_modules_ ../_ps_modules_
+
+# Copy service package files
+COPY cdnin/package.json ./
+
+# Install all dependencies (including devDependencies needed for webpack build)
+# These are needed for the build but not for runtime
+RUN npm install --verbose
+
+# Copy service source files
+COPY cdnin/global.middleware.js ./
+COPY cdnin/main.js ./
+COPY cdnin/middleware.js ./
+COPY cdnin/webpack.config.js ./
+
+# Copy ps_modules symlinks as actual files (services import from ./ps_modules/)
+RUN mkdir -p ps_modules && \
+    cp ../_ps_modules_/LogMessage_t.js ps_modules/
+
+# Build webpack bundle
+RUN npm run build
+
+# Prune devDependencies after build (keep runtime image minimal)
+RUN npm prune --omit=dev
+
+# Stage 2: Runtime (minimal production image)
+FROM node:24.12.0-slim@sha256:9c57900934cd12233468fc113e26ea4ae0ace5fc64b43a4e748ab6c0dcb8a920 AS cdnin
+
+# Set metadata labels
+LABEL copyright="Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved. Licensed under AGPLv3."
+LABEL maintainer="Christian C. Larcomb | christian.c.larcomb@pubsubllc.com"
+LABEL description="Content Delivery Node Interface (CDNIN): Responsible for interfacing with different static storage asset services."
+LABEL environment="production"
+
+# Defining the working directory
+WORKDIR /usr/src/app
+# Needed for docker-compose healthchecks (uses curl)
+RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
+# Install Python 3 and build dependencies for Python packages
+RUN apt-get update && apt-get install -y python3 python3-pip python3-dev gcc g++ libffi-dev && rm -rf /var/lib/apt/lists/*
+# Your Node code spawns `python3.10` (see middleware.js) — provide a compatibility shim.
+RUN ln -sf /usr/bin/python3 /usr/bin/python3.10
+# Install Poetry for Python dependency management
+RUN python3 -m pip install --no-cache-dir --break-system-packages poetry
+# Copy Python scripts and dependency files
+COPY cdnin/ai_nsfw_detection.py ./
+COPY cdnin/pdq_hash.py ./
+COPY cdnin/pyproject.toml ./
+COPY cdnin/models/ ./models/
+# Install Python dependencies using Poetry
+RUN poetry install --no-interaction --no-ansi --no-root
+# Ensure Python scripts are executable
+RUN chmod +x ai_nsfw_detection.py pdq_hash.py
+
+# Copy over the license and (webpack) built application bundle
+COPY cdnin/LICENSE ./
+COPY --from=builder /usr/src/app/package.json ./package.json
+COPY --from=builder /usr/src/app/dist/. ./
+
+# Copy pruned node_modules from builder stage (production dependencies only, devDependencies already pruned)
+# All node_modules are externalized from webpack bundle (native modules can't be bundled)
+# Note: Native modules must be built for Linux (target platform) - CI builds on Linux
+COPY --from=builder /usr/src/app/node_modules ./node_modules
+
+# Container Operation
+ENTRYPOINT ["node", "bundle.cjs"]
