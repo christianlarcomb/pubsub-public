@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /admin/
+Disallow: /static/
+Disallow: /assets/
+Sitemap: https://pubsubapp.com/sitemap.xml

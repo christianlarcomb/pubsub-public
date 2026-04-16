@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+    <defs>
+    <linearGradient id="t1EdgeStroke" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#9de5a8" stop-opacity=".85"/>
+      <stop offset="100%" stop-color="#118c25" stop-opacity=".95"/>
+    </linearGradient>
+    <radialGradient id="t1Glow" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#b6ff7a" stop-opacity=".22"/>
+      <stop offset="45%" stop-color="#b6ff7a" stop-opacity=".08"/>
+      <stop offset="100%" stop-color="#b6ff7a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="t1Shine" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity=".95"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="t1SoftGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+    </filter>
+    <filter id="t1Shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#000000" flood-opacity=".18"/>
+    </filter>
+    
+        <linearGradient id="t1GradTopLeftOuter" x1="0%" y1="0%" x2="100%" y2="30%">
+          <stop offset="0%" stop-color="#9de891"/>
+          <stop offset="100%" stop-color="#40df3f"/>
+        </linearGradient>
+        <linearGradient id="t1GradTopCenterLeft" x1="0%" y1="0%" x2="100%" y2="30%">
+          <stop offset="0%" stop-color="#a5e07a"/>
+          <stop offset="100%" stop-color="#60d82f"/>
+        </linearGradient>
+        <linearGradient id="t1GradTopCenterRight" x1="100%" y1="0%" x2="0%" y2="30%">
+          <stop offset="0%" stop-color="#32d8bb"/>
+          <stop offset="100%" stop-color="#19b1aa"/>
+        </linearGradient>
+        <linearGradient id="t1GradTopRightOuter" x1="100%" y1="0%" x2="0%" y2="30%">
+          <stop offset="0%" stop-color="#6bdcaa"/>
+          <stop offset="100%" stop-color="#27d19d"/>
+        </linearGradient>
+        <linearGradient id="t1GradLeftOuter" x1="0%" y1="0%" x2="100%" y2="30%">
+          <stop offset="0%" stop-color="#8ce18b"/>
+          <stop offset="100%" stop-color="#3fd651"/>
+        </linearGradient>
+        <linearGradient id="t1GradLeftInner" x1="0%" y1="0%" x2="100%" y2="30%">
+          <stop offset="0%" stop-color="#82da64"/>
+          <stop offset="100%" stop-color="#3bcb26"/>
+        </linearGradient>
+        <linearGradient id="t1GradRightInner" x1="100%" y1="0%" x2="0%" y2="30%">
+          <stop offset="0%" stop-color="#23ce85"/>
+          <stop offset="100%" stop-color="#13a379"/>
+        </linearGradient>
+        <linearGradient id="t1GradRightOuter" x1="100%" y1="0%" x2="0%" y2="30%">
+          <stop offset="0%" stop-color="#3ad581"/>
+          <stop offset="100%" stop-color="#1db175"/>
+        </linearGradient>
+        <linearGradient id="t1GradCenterTop" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#23bb3b"/>
+          <stop offset="100%" stop-color="#15943a"/>
+        </linearGradient>
+        <linearGradient id="t1GradCenter" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#8bd597"/>
+          <stop offset="100%" stop-color="#47c46c"/>
+        </linearGradient>
+        <linearGradient id="t1GradCenterBottom" x1="50%" y1="0%" x2="50%" y2="100%">
+          <stop offset="0%" stop-color="#38cb4f"/>
+          <stop offset="100%" stop-color="#22a348"/>
+        </linearGradient>
+        <linearGradient id="t1GradBottomLeftInner" x1="0%" y1="0%" x2="100%" y2="30%">
+          <stop offset="0%" stop-color="#5cd448"/>
+          <stop offset="100%" stop-color="#23b622"/>
+        </linearGradient>
+        <linearGradient id="t1GradBottomCenterLeft" x1="0%" y1="0%" x2="100%" y2="30%">
+          <stop offset="0%" stop-color="#6daf29"/>
+          <stop offset="100%" stop-color="#448a1a"/>
+        </linearGradient>
+        <linearGradient id="t1GradBottomCenterRight" x1="100%" y1="0%" x2="0%" y2="30%">
+          <stop offset="0%" stop-color="#2dbe9b"/>
+          <stop offset="100%" stop-color="#1c9689"/>
+        </linearGradient>
+        <linearGradient id="t1GradBottomRightInner" x1="100%" y1="0%" x2="0%" y2="30%">
+          <stop offset="0%" stop-color="#32d87e"/>
+          <stop offset="100%" stop-color="#19b173"/>
+        </linearGradient>
+    <clipPath id="t1GemClip">
+      <polygon points="64,48 92,20 128,8 164,20 192,48 208,64 208,192 192,208 164,236 128,248 92,236 64,208 48,192 48,64"/>
+    </clipPath>
+    </defs>
+    <ellipse cx="128" cy="136" rx="92" ry="92" fill="url(#t1Glow)" filter="url(#t1SoftGlow)"/>
+    <g filter="url(#t1Shadow)">
+      <polygon points="64,48 92,20 128,8 164,20 192,48 208,64 208,192 192,208 164,236 128,248 92,236 64,208 48,192 48,64" fill="#3bcc52" />
+      <polygon points="64,48 92,20 118,48 84,70" fill="url(#t1GradTopLeftOuter)"/><polygon points="92,20 128,8 138,48 118,48" fill="url(#t1GradTopCenterLeft)"/><polygon points="138,48 128,8 164,20 172,48" fill="url(#t1GradTopCenterRight)"/><polygon points="164,20 192,48 172,48 138,48" fill="url(#t1GradTopRightOuter)"/><polygon points="48,64 64,48 84,70 84,176 64,208 48,192" fill="url(#t1GradLeftOuter)"/><polygon points="84,70 118,48 118,90 104,104 104,152 84,176" fill="url(#t1GradLeftInner)"/><polygon points="152,48 172,70 172,176 152,152 152,104 138,90 138,48" fill="url(#t1GradRightInner)"/><polygon points="192,48 208,64 208,192 192,208 172,176 172,70" fill="url(#t1GradRightOuter)"/><polygon points="118,48 138,48 152,90 104,90" fill="url(#t1GradCenterTop)"/><polygon points="104,90 152,90 152,152 104,152" fill="url(#t1GradCenter)"/><polygon points="104,152 152,152 138,176 118,176" fill="url(#t1GradCenterBottom)"/><polygon points="84,176 104,152 118,176 98,204" fill="url(#t1GradBottomLeftInner)"/><polygon points="98,204 118,176 128,228" fill="url(#t1GradBottomCenterLeft)"/><polygon points="128,228 138,176 158,204" fill="url(#t1GradBottomCenterRight)"/><polygon points="138,176 152,152 172,176 158,204" fill="url(#t1GradBottomRightInner)"/>
+      <polygon points="64,48 92,20 128,8 164,20 192,48 208,64 208,192 192,208 164,236 128,248 92,236 64,208 48,192 48,64" stroke="url(#t1EdgeStroke)" stroke-width="2.2" fill="none"/>
+      <g clip-path="url(#t1GemClip)">
+        <path d="M80 42 L110 55 L82 150 L70 146 Z" fill="url(#t1Shine)" opacity=".50"/>
+        <path d="M108 78 L124 78 L124 166 L108 160 Z" fill="#ffffff" opacity=".55"/>
+        <path d="M126 76 L136 76 L136 166 L126 160 Z" fill="#ffffff" opacity=".22"/>
+        <path d="M176 46 L190 58 L166 146 L156 142 Z" fill="#ffffff" opacity=".28"/>
+        <path d="M96 208 L128 182 L160 208 L128 236 Z" fill="#ffffff" opacity=".06"/>
+      </g>
+    </g>
+    </svg>

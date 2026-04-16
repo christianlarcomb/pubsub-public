@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg
+	version="1.1"
+	xmlns="http://www.w3.org/2000/svg"
+	viewBox="0 0 1000 222"
+	xml:space="preserve"
+>
+	<ellipse transform="matrix(0.7071 -0.7071 0.7071 0.7071 -45.8686 111.2633)" cx="111.4" cy="111" rx="111" ry="111"/>
+	<circle cx="500" cy="111" r="111"/>
+	<ellipse transform="matrix(0.7071 -0.7071 0.7071 0.7071 181.7842 660.8658)" cx="888.6" cy="111" rx="111" ry="111"/>
+</svg>

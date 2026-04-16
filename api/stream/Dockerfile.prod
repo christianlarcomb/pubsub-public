@@ -1,0 +1,107 @@
+# Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved.
+# Created by: Christian Larcomb
+# This file is part of PubSub and is licensed under the GNU AGPLv3.
+# See the LICENSE file in the root directory or <https://www.gnu.org/licenses/>.
+
+# Note: Base image is pinned by digest; avoid constant `--platform` for better portability/linting.
+# Build context should be: api/ (parent directory)
+
+# Stage 1: Build webpack bundle
+# Using Debian-based slim image for mediasoup source compilation
+# Note: mediasoup has NO prebuilt binaries for ARM64 - it MUST compile from source on ARM64
+# All production nodes are ARM64, so source compilation is required
+FROM node:24.12.0-slim@sha256:9c57900934cd12233468fc113e26ea4ae0ace5fc64b43a4e748ab6c0dcb8a920 AS builder
+WORKDIR /usr/src/app
+
+# Install build dependencies for mediasoup
+# mediasoup's postinstall script compiles native C++ code (libwebrtc) from source on ARM64
+# Required: Python 3.7+, gcc/g++, make, meson, ninja (for building mediasoup-worker)
+# Note: Using apt-get for Debian-based image (better compatibility for C++ compilation)
+RUN apt-get update && apt-get install -y \
+    python3 python3-pip make g++ meson ninja-build linux-libc-dev pkg-config file curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy _ps_modules_ (shared modules) - webpack resolves ../_ps_modules_/node_modules
+# Copy to parent of WORKDIR so path.resolve(__dirname, "../_ps_modules_/node_modules") works
+COPY _ps_modules_ ../_ps_modules_
+
+# Copy service package files
+COPY stream/package.json ./
+
+# Install all dependencies (including devDependencies needed for webpack build)
+# NOTE: We install with --ignore-scripts so we can patch mediasoup's vendored libwebrtc
+# before mediasoup's postinstall triggers a native build (ARM64 builds from source).
+RUN npm install --verbose --ignore-scripts
+
+# Patch mediasoup's vendored libwebrtc header for ARM64 builds
+# Fixes: error: 'int64_t' has not been declared
+# (libwebrtc/api/network_state_predictor.h uses int64_t but doesn't include <cstdint> in some snapshots)
+RUN set -eux; \
+  HDR="node_modules/mediasoup/worker/deps/libwebrtc/libwebrtc/api/network_state_predictor.h"; \
+  test -f "$HDR"; \
+  grep -qE '^[[:space:]]*#include[[:space:]]+<cstdint>' "$HDR" || \
+    sed -i 's@^#include <vector>$@#include <vector>\\\n#include <cstdint>@' "$HDR"
+
+# Now run mediasoup's postinstall explicitly (downloads toolchain pieces + compiles mediasoup-worker on ARM64)
+RUN cd node_modules/mediasoup && node npm-scripts.mjs postinstall
+
+# Copy service source files
+COPY stream/Stream_APIware_t.js ./
+COPY stream/Stream_Periodics_t.js ./
+COPY stream/Stream_Session_Client_t.js ./
+COPY stream/Stream_Socketware_t.js ./
+COPY stream/main.js ./
+COPY stream/webpack.config.js ./
+
+# Copy ps_modules symlinks as actual files (services import from ./ps_modules/)
+RUN mkdir -p ps_modules && \
+    cp ../_ps_modules_/APIware_t.js ps_modules/ && \
+    cp ../_ps_modules_/App_t.js ps_modules/ && \
+    cp ../_ps_modules_/CommonAPIMiddleware_t.js ps_modules/ && \
+    cp ../_ps_modules_/CommonHelperFuncs_t.js ps_modules/ && \
+    cp ../_ps_modules_/CommonPeriodics_t.js ps_modules/ && \
+    cp ../_ps_modules_/CommonSocketMiddleware_t.js ps_modules/ && \
+    cp ../_ps_modules_/EventIdentifier_t.js ps_modules/ && \
+    cp ../_ps_modules_/LogMessage_t.js ps_modules/ && \
+    cp ../_ps_modules_/PeriodicsScheduler_t.js ps_modules/ && \
+    cp ../_ps_modules_/PubSubClock_t.js ps_modules/ && \
+    cp ../_ps_modules_/Session_Client_t.js ps_modules/ && \
+    cp ../_ps_modules_/Socketware_t.js ps_modules/
+
+# Build webpack bundle
+RUN npm run build
+
+# Prune devDependencies after build (keep runtime image minimal)
+RUN npm prune --omit=dev
+
+# Stage 2: Runtime (minimal production image)
+# Using Debian-based slim image (matches builder stage for compiled binary compatibility)
+FROM node:24.12.0-slim@sha256:9c57900934cd12233468fc113e26ea4ae0ace5fc64b43a4e748ab6c0dcb8a920 AS stream
+
+# Set metadata labels
+LABEL copyright="Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved. Licensed under AGPLv3."
+LABEL maintainer="Christian C. Larcomb | christian.c.larcomb@pubsubllc.com"
+LABEL description="Stream: Responsible for all voice and video stream management."
+LABEL environment="production"
+
+# Defining the working directory
+WORKDIR /usr/src/app
+# Needed for docker-compose healthchecks (uses curl)
+RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
+
+# Copy over the license and (webpack) built application bundle
+COPY stream/LICENSE ./
+COPY --from=builder /usr/src/app/package.json ./package.json
+COPY --from=builder /usr/src/app/dist/. ./
+
+# Copy pruned node_modules from builder stage (production dependencies only, devDependencies already pruned)
+# All node_modules are externalized from webpack bundle (native modules can't be bundled)
+# Note: Native modules must be built for Linux (target platform) - CI builds on Linux
+COPY --from=builder /usr/src/app/node_modules ./node_modules
+
+# Pin worker binary explicitly to avoid any path surprises.
+ENV MEDIASOUP_WORKER_BIN=/usr/src/app/node_modules/mediasoup/worker/out/Release/mediasoup-worker
+RUN chmod +x "$MEDIASOUP_WORKER_BIN"
+
+# Container Operation
+ENTRYPOINT ["node", "bundle.cjs"]
