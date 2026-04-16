@@ -1,0 +1,382 @@
+# Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved.
+# Created by: Christian Larcomb
+# This file is part of PubSub and is licensed under the GNU AGPLv3.
+# See the LICENSE file in the root directory or <https://www.gnu.org/licenses/>.
+
+## PORT TABLE ##
+# Service | Port
+# ------------------------
+# -- Internal
+# CORE    | 43000
+# STREAM  | 43010
+# MDBIN   | 43020
+# CRYPTO  | 43030
+# CDNIN   | 43040
+# SESSION | 43050
+# CHAT    | 43060
+# PAYIN   | 43070
+# -- External Services
+# MDB     | 43080
+# CDN     | 43090
+
+name: pubsub-local-development
+
+services:
+
+  # Reverse Character
+  proxy:
+    container_name: proxy
+    image: proxy:latest
+    build:
+      context:    ./proxy
+      dockerfile: Dockerfile.dev
+    # volumes:
+    #   - "${EB_LOG_BASE_DIR}/proxy:/var/log/nginx"
+    ports:
+      # node access
+      - "443:443"     #client
+      - "43001:43000" #core
+      - "43011:43010" #stream
+      - "43051:43050" #session
+      - "43061:43060" #chat
+      - "43091:43090" #cdn
+    # depends_on:
+    #   - client
+    #   - core
+    env_file:
+      - ./proxy/.env
+    environment:
+      # Client Application
+      - API_CLIENT_ADDR=10.0.0.165
+      # Note: Change to 3000 if directing to react app directly - change to 80 if serving via nginx.
+      - API_CLIENT_PORT=3000
+      # API Central Processing Service
+      - API_CORE_ADDR=10.0.0.165
+      - API_CORE_PORT=43000
+      # Communications and Sessions
+      - API_STREAM_ADDR=10.0.0.165
+      - API_STREAM_PORT=43010
+      - API_SESSION_ADDR=10.0.0.165
+      - API_SESSION_PORT=43050
+      - API_CHAT_ADDR=10.0.0.165
+      - API_CHAT_PORT=43060
+      # Content Delivery Node
+      - API_CDN_ADDR=10.0.0.165
+      - API_CDN_PORT=43090
+      # PayIn Exposed Endpoint (for Stripe webhook)
+      - API_PAYIN_ADDR=10.0.0.165
+      - API_PAYIN_PORT=43070
+    networks:
+      - client
+      - backend
+      - interface
+
+# --- cli ---
+  
+  # React Application
+  client:
+    container_name: client
+    image: client:latest
+    build:
+      context:    .
+      dockerfile: client/Dockerfile.dev
+    ports:
+      - "80:80" # exposing port directly for testing purposes. Proxy should not need this.
+    env_file:
+      - ./client/.env
+    # Note: React environment variables are set at BUILD TIME in Dockerfile.dev
+    # Runtime environment variables don't work for React apps (vars are baked into bundle)
+    # All REACT_APP_* variables are defined in Dockerfile.dev build stage
+    networks:
+      - client
+
+# --- api ---
+
+  # API | Central Processing Service
+  # Core has no hard dependencies - it will retry internally to fetch data from other nodes as they become available.
+  # Core communicates with MDBIN, Crypto, Session, CDNIN, PayIn, Chat, and Stream, but can start without them.
+  core:
+    container_name: core
+    image: core:latest
+    build:
+      context:    ./api
+      dockerfile: core/Dockerfile.dev
+    env_file:
+      - ./api/core/.env
+    environment:
+      - API_CORE_ADDR=core
+      - API_MDBIN_ADDR=mdbin
+      - API_CRYPTO_ADDR=crypto
+      - API_PAYIN_ADDR=payin
+      - API_CDNIN_ADDR=cdnin
+      - API_SESSION_ADDR=session
+      - API_CHAT_ADDR=chat
+      - API_STREAM_ADDR=stream
+    # Note: Core has no hard dependencies - it will retry internally to communicate with other nodes
+    # Core's aggregate healthcheck may report DEGRADED if dependent nodes are down, but Core itself will function.
+    ports:
+      - "43000:43000"
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f http://localhost:43000/api/v1/core/healthcheck/all || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+
+  # API | Cryptographic Service
+  crypto:
+    container_name: crypto
+    image: crypto:latest
+    build:
+      context:    ./api
+      dockerfile: crypto/Dockerfile.dev
+    env_file:
+      - ./api/crypto/.env
+    environment:
+      - API_CRYPTO_ADDR=crypto
+    ports:
+      - "43030:43030"
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: REPLACE' http://localhost:43030/api/v1/crypto/healthcheck || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  # API | Session Management Service
+  # Session has no hard dependencies - it will retry internally to fetch data from MDBIN as it becomes available.
+  session:
+    container_name: session
+    image: session:latest
+    build:
+      context:    ./api
+      dockerfile: session/Dockerfile.dev
+    env_file:
+      - ./api/session/.env
+    environment:
+      - API_VOICE_ADDR=voice
+      - API_MDBIN_ADDR=mdbin
+      - API_SESSION_ADDR=session
+      - API_CHAT_ADDR=chat
+      - API_CRYPTO_ADDR=crypto
+      - API_PAYIN_ADDR=payin
+    ports:
+      - "43050:43050"
+    networks:
+      - backend
+    # Note: Session will retry internally to fetch data from MDBIN, but can start without it
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: REPLACE' http://localhost:43050/api/v1/session/healthcheck/ || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+
+  # API | MDB Interface
+  # MDBIN depends on MDB - it must wait for MDB to start before connecting.
+  mdbin:
+    container_name: mdbin
+    image: mdbin:latest
+    build:
+      context:    ./api
+      dockerfile: mdbin/Dockerfile.dev
+    env_file:
+      - ./api/mdbin/.env
+    environment:
+      - API_MDBIN_ADDR=mdbin
+      - API_CRYPTO_ADDR=crypto
+      - API_MDB_ADDR=mdb
+    ports:
+      - "43020:43020"
+    networks:
+      - backend
+      - interface
+    # depends_on:
+    #   mdb:
+    #     condition: service_started
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: REPLACE' http://localhost:43020/api/v1/mdbin/healthcheck || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+
+  # API | Content Delivery Network Interface
+  # CDNIN depends on CDN - it must wait for CDN to start before connecting.
+  cdnin:
+    container_name: cdnin
+    image: cdnin:latest
+    build:
+      context:    ./api
+      dockerfile: cdnin/Dockerfile.dev
+    env_file:
+      - ./api/cdnin/.env
+    environment:
+      - API_CDNIN_ADDR=cdnin
+      - API_CDN_ADDR=cdn
+    ports:
+      - "43040:43040"
+    networks:
+      - backend
+      - interface
+    # depends_on:
+    #   cdn:
+    #     condition: service_started
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: REPLACE' http://localhost:43040/api/v1/cdnin/healthcheck/ || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+  # API | Stream Service
+  # Stream has no hard dependencies - it will retry internally to fetch data from Session as it becomes available.
+  stream:
+    container_name: stream
+    image: stream:latest
+    build:
+      context:    ./api
+      dockerfile: stream/Dockerfile.dev
+    env_file:
+      - ./api/stream/.env
+    environment:
+      - API_STREAM_ADDR=stream
+      - API_CRYPTO_ADDR=crypto
+      - API_SESSION_ADDR=session
+    ports:
+      - "43010:43010"
+      # Reduced UDP port range (45000-45100) for E2E testing only
+      # E2E tests do not require the full WebRTC port range (45000-49999)
+      # This smaller range is sufficient for testing and avoids port conflicts
+      - 45000-45100:45000-45100/udp
+    networks:
+      - backend
+    # Note: Stream will retry internally to fetch data from Session, but can start without it
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: REPLACE' http://localhost:43010/api/v1/stream/healthcheck/ || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+
+  # API | Chat Service
+  # Chat has no hard dependencies - it will retry internally to fetch data from Session as it becomes available.
+  chat:
+    container_name: chat
+    image: chat:latest
+    build:
+      context:    ./api
+      dockerfile: chat/Dockerfile.dev
+    env_file:
+      - ./api/chat/.env
+    environment:
+      - API_CHAT_ADDR=chat
+      - API_CRYPTO_ADDR=crypto
+      - API_SESSION_ADDR=session
+    ports:
+      - "43060:43060"
+    networks:
+      - backend
+    # Note: Chat will retry internally to fetch data from Session, but can start without it
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: REPLACE' http://localhost:43060/api/v1/chat/healthcheck/ || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+
+  # API | Transactionary Service
+  # PayIn has no hard dependencies - it will retry internally to fetch data from MDBIN and Session as they become available.
+  payin:
+    container_name: payin
+    image: payin:latest
+    build:
+      context:    ./api
+      dockerfile: payin/Dockerfile.dev
+    env_file:
+      - ./api/payin/.env
+    environment:
+      - API_MDBIN_ADDR=mdbin
+      - API_SESSION_ADDR=session
+      - API_PAYIN_ADDR=payin
+    ports:
+      - "43070:43070"
+    networks:
+      - backend
+    # Note: PayIn will retry internally to fetch data from MDBIN and Session, but can start without them
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: REPLACE' http://localhost:43070/api/v1/payin/healthcheck/ || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+
+  # --- Semi-External Services ---
+  # API | MongoDB (MDB)
+  mdb:
+    container_name: mdb
+    image: mdb:latest
+    build:
+      context:    ./api
+      dockerfile: mdb/Dockerfile.dev
+    env_file:
+      - ./api/mdb/.env
+    ports:
+      - "43080:43080"
+    volumes:
+      - pubsub-mdb-data:/home/mongodb
+    networks:
+      - interface
+    healthcheck:
+      test: ["CMD", "sh", "-c", "pgrep -f mongod && nc -z localhost 43080 || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 60s
+
+  # API | Content Delivery Network Interface
+  cdn:
+    container_name: cdn
+    image: cdn:latest
+    build:
+      context:    ./api
+      dockerfile: cdn/Dockerfile.dev
+    env_file:
+      - ./api/cdn/.env
+    environment:
+      - API_CDN_ADDR=cdn
+    ports:
+      - "43090:43090"
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    volumes:
+      - pubsub-ugc:/pubsub-ugc
+      - pubsub-ugc-sequestered:/pubsub-ugc-sequestered
+      - pubsub-logs:/pubsub-ugc-sequestered/logs
+    networks:
+      - interface
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f http://localhost:43090/api/v1/cdn/healthcheck/ || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+
+volumes:
+  pubsub-mdb-data:
+  pubsub-ugc:
+  pubsub-ugc-sequestered:
+  pubsub-logs:
+
+networks:
+  client:
+    driver: "bridge"
+  backend:
+    driver: "bridge"
+  interface:
+    driver: "bridge"

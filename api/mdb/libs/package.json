@@ -1,0 +1,18 @@
+{
+  "name": "mdb-runtime-crypto-libs",
+  "version": "260204",
+  "description": "Pure JavaScript crypto libraries for MongoDB initialization runtime encryption. These libraries are used by 4_create_app_default_documents.js to encrypt user credentials at container startup. No Node.js runtime required - standalone browser/UMD bundles that work in MongoDB shell (mongosh).",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "dependencies": {
+    "crypto-js": "^4.1.1",
+    "bcryptjs": "^2.4.3"
+  },
+  "notes": [
+    "These libraries are bundled as standalone files (crypto-js.js, bcryptjs.js) that work in MongoDB shell",
+    "They are NOT Node.js modules - they are pure JavaScript implementations",
+    "Used for: AES encryption, SHA256 hashing, and bcrypt password hashing during MDB initialization",
+    "To update: Run 'npm install' in this directory, then copy the standalone bundles to the libs/ directory"
+  ]
+}
+

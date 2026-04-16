@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <linearGradient id="t6EdgeStroke" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#d7dde6" stop-opacity=".85"/>
+      <stop offset="100%" stop-color="#3f4956" stop-opacity=".95"/>
+    </linearGradient>
+    <radialGradient id="t6Glow" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#9aa5b1" stop-opacity=".12"/>
+      <stop offset="45%" stop-color="#9aa5b1" stop-opacity=".04"/>
+      <stop offset="100%" stop-color="#9aa5b1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="t6Shine" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity=".95"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="t6SoftGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+    </filter>
+    <filter id="t6Shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#000000" flood-opacity=".18"/>
+    </filter>
+
+    <linearGradient id="t6GradTopLeftOuter" x1="0%" y1="0%" x2="100%" y2="30%"><stop offset="0%" stop-color="#7a8696"/><stop offset="100%" stop-color="#2d3440"/></linearGradient>
+    <linearGradient id="t6GradTopCenterLeft" x1="0%" y1="0%" x2="100%" y2="30%"><stop offset="0%" stop-color="#636f7f"/><stop offset="100%" stop-color="#1f2530"/></linearGradient>
+    <linearGradient id="t6GradTopCenterRight" x1="100%" y1="0%" x2="0%" y2="30%"><stop offset="0%" stop-color="#515b69"/><stop offset="100%" stop-color="#181d26"/></linearGradient>
+    <linearGradient id="t6GradTopRightOuter" x1="100%" y1="0%" x2="0%" y2="30%"><stop offset="0%" stop-color="#8a95a5"/><stop offset="100%" stop-color="#313844"/></linearGradient>
+    <linearGradient id="t6GradLeftOuter" x1="0%" y1="0%" x2="100%" y2="30%"><stop offset="0%" stop-color="#566171"/><stop offset="100%" stop-color="#1d232d"/></linearGradient>
+    <linearGradient id="t6GradLeftInner" x1="0%" y1="0%" x2="100%" y2="30%"><stop offset="0%" stop-color="#454f5d"/><stop offset="100%" stop-color="#11161e"/></linearGradient>
+    <linearGradient id="t6GradRightInner" x1="100%" y1="0%" x2="0%" y2="30%"><stop offset="0%" stop-color="#3f4856"/><stop offset="100%" stop-color="#0e131b"/></linearGradient>
+    <linearGradient id="t6GradRightOuter" x1="100%" y1="0%" x2="0%" y2="30%"><stop offset="0%" stop-color="#717c8c"/><stop offset="100%" stop-color="#232a35"/></linearGradient>
+    <linearGradient id="t6GradCenterTop" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#313947"/><stop offset="100%" stop-color="#0d1219"/></linearGradient>
+    <linearGradient id="t6GradCenter" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#8f99a8"/><stop offset="100%" stop-color="#2f3743"/></linearGradient>
+    <linearGradient id="t6GradCenterBottom" x1="50%" y1="0%" x2="50%" y2="100%"><stop offset="0%" stop-color="#47515f"/><stop offset="100%" stop-color="#111720"/></linearGradient>
+    <linearGradient id="t6GradBottomLeftInner" x1="0%" y1="0%" x2="100%" y2="30%"><stop offset="0%" stop-color="#39414e"/><stop offset="100%" stop-color="#0c1118"/></linearGradient>
+    <linearGradient id="t6GradBottomCenterLeft" x1="0%" y1="0%" x2="100%" y2="30%"><stop offset="0%" stop-color="#1b212b"/><stop offset="100%" stop-color="#05080d"/></linearGradient>
+    <linearGradient id="t6GradBottomCenterRight" x1="100%" y1="0%" x2="0%" y2="30%"><stop offset="0%" stop-color="#4b5462"/><stop offset="100%" stop-color="#131922"/></linearGradient>
+    <linearGradient id="t6GradBottomRightInner" x1="100%" y1="0%" x2="0%" y2="30%"><stop offset="0%" stop-color="#5d6776"/><stop offset="100%" stop-color="#1a2029"/></linearGradient>
+
+    <clipPath id="t6GemClip">
+      <polygon points="64,48 92,20 128,8 164,20 192,48 208,64 208,192 192,208 164,236 128,248 92,236 64,208 48,192 48,64"/>
+    </clipPath>
+  </defs>
+
+  <ellipse cx="128" cy="136" rx="92" ry="92" fill="url(#t6Glow)" filter="url(#t6SoftGlow)"/>
+  <g filter="url(#t6Shadow)">
+    <polygon points="64,48 92,20 128,8 164,20 192,48 208,64 208,192 192,208 164,236 128,248 92,236 64,208 48,192 48,64" fill="#20262f" />
+    <polygon points="64,48 92,20 118,48 84,70" fill="url(#t6GradTopLeftOuter)"/>
+    <polygon points="92,20 128,8 138,48 118,48" fill="url(#t6GradTopCenterLeft)"/>
+    <polygon points="138,48 128,8 164,20 172,48" fill="url(#t6GradTopCenterRight)"/>
+    <polygon points="164,20 192,48 172,48 138,48" fill="url(#t6GradTopRightOuter)"/>
+    <polygon points="48,64 64,48 84,70 84,176 64,208 48,192" fill="url(#t6GradLeftOuter)"/>
+    <polygon points="84,70 118,48 118,90 104,104 104,152 84,176" fill="url(#t6GradLeftInner)"/>
+    <polygon points="152,48 172,70 172,176 152,152 152,104 138,90 138,48" fill="url(#t6GradRightInner)"/>
+    <polygon points="192,48 208,64 208,192 192,208 172,176 172,70" fill="url(#t6GradRightOuter)"/>
+    <polygon points="118,48 138,48 152,90 104,90" fill="url(#t6GradCenterTop)"/>
+    <polygon points="104,90 152,90 152,152 104,152" fill="url(#t6GradCenter)"/>
+    <polygon points="104,152 152,152 138,176 118,176" fill="url(#t6GradCenterBottom)"/>
+    <polygon points="84,176 104,152 118,176 98,204" fill="url(#t6GradBottomLeftInner)"/>
+    <polygon points="98,204 118,176 128,228" fill="url(#t6GradBottomCenterLeft)"/>
+    <polygon points="128,228 138,176 158,204" fill="url(#t6GradBottomCenterRight)"/>
+    <polygon points="138,176 152,152 172,176 158,204" fill="url(#t6GradBottomRightInner)"/>
+
+    <polygon points="64,48 92,20 128,8 164,20 192,48 208,64 208,192 192,208 164,236 128,248 92,236 64,208 48,192 48,64" stroke="url(#t6EdgeStroke)" stroke-width="2.2" fill="none"/>
+    <g clip-path="url(#t6GemClip)">
+      <path d="M80 42 L110 55 L82 150 L70 146 Z" fill="url(#t6Shine)" opacity=".35"/>
+      <path d="M108 78 L124 78 L124 166 L108 160 Z" fill="#ffffff" opacity=".32"/>
+      <path d="M126 76 L136 76 L136 166 L126 160 Z" fill="#ffffff" opacity=".14"/>
+      <path d="M176 46 L190 58 L166 146 L156 142 Z" fill="#ffffff" opacity=".18"/>
+      <path d="M96 208 L128 182 L160 208 L128 236 Z" fill="#ffffff" opacity=".06"/>
+    </g>
+  </g>
+</svg>
