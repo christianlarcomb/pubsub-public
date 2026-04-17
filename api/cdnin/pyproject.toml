@@ -1,0 +1,25 @@
+[project]
+name = "cdnin"
+version = "0.1.0"
+description = "Micro-service responsible for uploading and handling static served content."
+authors = [
+    {name = "Christian Larcomb",email = "christian.c.larcomb@pubsubllc.com"}
+]
+license = {text = "Copyright"}
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pillow (>=11.1.0,<12.0.0)",
+    "transformers (>=4.49.0,<5.0.0)",
+    "torch (>=2.6.0,<3.0.0)",
+    "pdqhash (>=0.2.7,<1.0.0)"
+]
+
+
+[tool.poetry]
+package-mode = false
+
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"

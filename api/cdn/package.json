@@ -1,0 +1,30 @@
+{
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "name": "api.pubsub.cdn",
+  "version": "260204",
+  "author": "Christian C. Larcomb",
+  "description": "Static content manager and host.",
+  "scripts": {
+    "start": "node main.js",
+    "build": "webpack --config webpack.config.js",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.0.0",
+    "express": "^4.17.3",
+    "express-fileupload": "^1.4.0"
+  },
+  "devDependencies": {
+    "@babel/preset-env": "^7.25.0",
+    "babel-loader": "^9.2.1",
+    "css-loader": "^7.1.2",
+    "eslint": "^9.18.0",
+    "file-loader": "^6.2.0",
+    "style-loader": "^4.0.0",
+    "webpack": "^5.97.1",
+    "webpack-cli": "^5.1.4",
+    "webpack-obfuscator": "^3.5.1"
+  }
+}

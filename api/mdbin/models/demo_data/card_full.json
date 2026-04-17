@@ -1,0 +1,83 @@
+{
+  "_id": 9876654321,
+
+  "content": {
+    "title":       "Testing",
+    "description": "Testing the database...",
+    "tags":        ["Testing", "Busy", "Deving"],
+    "category":    "Development",
+    "inviteCode":  "Nope"
+  },
+
+  "meta": {
+    "opUUID":              123456789,
+    "dateCreatedEpoch":    1656375720123,
+    "expiresOnEpoch":      0,
+    "region":              "North America",
+    "language":            "English"
+  },
+
+  "preferences": {
+    "maxNumPeers": [
+      {
+        "dateSetEpoch": 1656375720123,
+        "content":      20
+      }
+    ],
+    "vibes": [
+      {
+        "dateSetEpoch": 1656375720123,
+        "active":       true,
+        "min":          0,
+        "max":          100
+      }
+    ]
+  },
+
+  "status": {
+    "protected": [
+      {
+        "active":       false,
+        "content":      true,
+        "dateSetEpoch": 1656375720123,
+        "promoter": {
+          "uuid":     123456789,
+          "username": "chris",
+          "tag":      1234
+        }
+      }
+    ],
+    "featured": [
+      {
+        "active":       true,
+        "content":      true,
+        "dateSetEpoch": 1656375720123,
+        "promoter": {
+          "uuid":   123456789,
+          "reason": "Because it's mine :)"
+        }
+      }
+    ],
+    "restricted": [
+      {
+        "active":         true,
+        "reason":         "Caught lacking.",
+        "underReview":    false,
+        "expiresOnEpoch": 0,
+        "dateSetEpoch":   1656375720123,
+        "enactingModerator": {
+          "uuid":     1234567890,
+          "username": "Jack",
+          "tag":      1234
+        }
+      }
+    ]
+  },
+
+  "media": {
+    "imageURL": "nope",
+    "colorHex": "#123456"
+  },
+
+  "plugins": []
+}

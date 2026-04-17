@@ -1,0 +1,374 @@
+{
+  "_id": {
+    "$numberLong": "123456789"
+  },
+
+  "meta": [
+    {
+      "active": true,
+      "ajwt": {"hash":"hashedinfo"},
+      "dateCreatedEpoch": 1656114122333
+    }
+  ],
+
+  "identifier": {
+    "usernames": [
+      {
+        "active": true,
+        "content": "chris",
+        "dateSetEpoch": 1656114122333
+      }
+    ],
+    "tags": [
+      {
+        "active": true,
+        "content": 1234,
+        "dateSetEpoch": 1656114122333
+      }
+    ],
+    "bio": [
+      {
+        "active": true,
+        "content": "test",
+        "dateSetEpoch": 1656114122333
+      }
+    ]
+  },
+
+  "media": {
+    "avatar": [
+      {
+        "active": false,
+        "sjwt": {"hash":"hashedinfo"},
+        "contentURL": "test",
+        "colorHex": "test",
+        "dateSetEpoch": 1656114122333
+      }
+    ],
+    "banner": [
+      {
+        "active": false,
+        "sjwt": {"hash":"hashedinfo"},
+        "contentURL": "test",
+        "colorHex": "test",
+        "dateSetEpoch": 1656114122333
+      }
+    ],
+    "ambience": [
+      {
+        "active": false,
+        "sjwt": {"hash":"hashedinfo"},
+        "colorHex": "#123456",
+        "dateSetEpoch": 1656114122333
+      }
+    ]
+  },
+
+  "status": {
+    "clout": {
+      "preferences":{},
+      "points": 0,
+      "interactions": [
+        {
+          "uuid": 0,
+          "balance": 0,
+          "contextContent": 0
+        }
+      ]
+    },
+    "verified": [
+      {
+        "active": false,
+        "reason": "testing",
+        "dateSetEpoch": 1656114122333,
+        "expiresOnEpoch": 0,
+        "enactingModerator": {
+          "uuid": "123 Sesame St.",
+          "username": "elmo",
+          "tag": "0123"
+        }
+      }
+    ],
+    "tier": [
+      {
+        "active": true,
+        "content": "free",
+        "dateSetEpoch": 1656114122333,
+        "expiresOnEpoch": 0,
+        "enactingSystem": {
+          "uuid": "init",
+          "username": "init",
+          "tag": "init"
+        }
+      }
+    ],
+    "restricted": [
+      {
+        "active": false,
+        "reason": "testing",
+        "underReview": false,
+        "expiresOnEpoch": 0,
+        "dateSetEpoch": 1656114122333,
+        "enactingModerator": {
+          "uuid": "123 Sesame St.",
+          "username": "elmo",
+          "tag": "0123"
+        }
+      }
+    ],
+    "privileged": [
+      {
+        "puid": 0,
+        "active": false,
+        "type": "chicken little",
+        "reason": "y not?",
+        "dateSetEpoch": 1656114122333,
+        "expiresOnEpoch": 0,
+        "tokens":[
+          {
+            "active": true,
+            "content": {"hash":"hashedinfo"},
+            "dateSetEpoch": 1656114122333,
+            "expiresOnEpoch": 0
+          }
+        ],
+        "apiKeys":[
+          {
+            "active": false,
+            "content": {"hash":"hashedinfo"},
+            "dateSetEpoch": 1656114122333,
+            "expiresOnEpoch": 0
+          }
+        ],
+        "enactingAdmin":  {
+          "uuid": 0,
+          "username": "chris with a C",
+          "tag": 1234
+        }
+      }
+    ],
+    "affiliate": {
+      "status": [
+        {
+          "active": false,
+          "type": "regular",
+          "reason": "testing!",
+          "underReview": false,
+          "dateSetEpoch": 1656114122333,
+          "expiresOnEpoch": 0,
+          "enactingModerator": {
+            "uuid": 0,
+            "username": "chris",
+            "tag": 1234
+          }
+        }
+      ],
+      "details": [
+        {
+          "active": false,
+          "type": "test",
+          "dateSetEpoch": 1656114122333,
+          "expiresOnEpoch": 0,
+          "business": [
+            {
+              "active": false,
+              "dateSetEpoch": 0,
+              "name": {"hash":"hashedinfo"},
+              "address": [
+                {
+                  "active": false,
+                  "dateSetEpoch": 0,
+                  "streetOne": {"hash":"hashedinfo"},
+                  "streetTwo": {"hash":"hashedinfo"},
+                  "city": {"hash":"hashedinfo"},
+                  "state": {"hash":"hashedinfo"},
+                  "zipCode": {"hash":"hashedinfo"},
+                  "country": {"hash":"hashedinfo"}
+                }
+              ]
+            }
+          ],
+          "inviteCodes":[
+            {
+              "active": false,
+              "dateSetEpoch": 1656114122333,
+              "codes": ["test", "test", "test"],
+              "uses": [
+                {
+                  "uuid":          0,
+                  "dateUsedEpoch": 1656114122333
+                }
+              ]
+            }
+          ],
+
+          "enactingSystem": {
+            "uuid": "test",
+            "username": "test",
+            "tag": "test"
+          },
+          "enactingAdmin":  {
+            "uuid": "test",
+            "username": "test",
+            "tag": "test"
+          }
+        }
+      ]
+    }
+  },
+
+  "peers": {
+    "preferences": {},
+    "friends": [
+      {
+        "uuid": 0,
+        "status": "test",
+        "initiation": [
+          {
+            "uuid": 0,
+            "dateSetEpoch": 1656114122333
+          }
+        ],
+        "confirmation": [
+          {
+            "uuid": 0,
+            "dateSetEpoch": 1656114122333
+          }
+        ],
+        "rejection": [
+          {
+            "uuid": 0,
+            "dateSetEpoch": 1656114122333
+          }
+        ]
+      }
+    ],
+    "blocked": [
+      {
+        "uuid": 0,
+        "status": false,
+        "dateSetEpoch": 1656114122333
+      }
+    ]
+  },
+
+  "secured": {
+    "credentials": {
+      "emails": [
+        {
+          "active": true,
+          "content": {"hash":"hashedinfo"},
+          "dateSetEpoch": 1656114122333
+        }
+      ],
+      "passwords": [
+        {
+          "active": true,
+          "content": {"hash":"hashedinfo"},
+          "dateSetEpoch": 1656114122333
+        }
+      ],
+      "dateOfBirths": [
+        {
+          "active": true,
+          "content": {"hash":"hashedinfo"},
+          "dateSetEpoch": 1656114122333
+        }
+      ]
+    },
+
+    "recovery": {
+      "codes": [
+        {
+          "active": false,
+          "dateSetEpoch": 1656114122333,
+          "codeSet":
+          {"hashes":[
+            "hashedinfo",
+            "hashedinfo",
+            "hashedinfo"
+          ]}
+        }
+      ],
+      "phones": [
+        {
+          "num": {"hash":"hashedinfo"},
+          "verified": false,
+          "dateSetEpoch": 0,
+          "dateVerifiedEpoch": 1656114122333
+        }
+      ],
+      "securityQuestions": [
+        {
+          "active": false,
+          "dateSetEpoch": 0,
+          "questionSet": [
+            {
+              "question": {"hash":"hashedinfo"},
+              "answer": {"hash":"hashedinfo"}
+            },
+            {
+              "question": {"hash":"hashedinfo"},
+              "answer": {"hash":"hashedinfo"}
+            }
+          ]
+        }
+      ]
+    },
+
+    "sessions": [
+      {
+        "sjwt": {"hash":"hashedinfo"},
+        "activeSession": false,
+        "permittedSession": false,
+        "dateAccessedEpoch": 1656114122333,
+        "platform": {
+          "description": "test",
+          "layout": "test",
+          "manufacturer": "test",
+          "name": "test",
+          "os": "test",
+          "prerelease": "test",
+          "product": "test",
+          "ua": "test",
+          "version": "test",
+          "architecture": "test",
+          "family": "test"
+        },
+        "networkInfo": {
+          "ip": {"hash":"hashedinfo"}
+        }
+      }
+    ],
+
+    "transactions": {
+      "status": [
+        {
+          "active": false,
+          "dateSetEpoch": 1656114122333,
+          "type": "healthy",
+          "underInvestigation": false
+        }
+      ],
+      "data": [
+        {
+          "type": "plus",
+          "dateCompletedEpoch": 1656114122333,
+          "processor": {
+            "card": {
+              "cardEnding0s": 6789,
+              "cardholder": {"hash":"hashedinfo"},
+              "cardType": "MasterCard"
+            },
+            "paypal": {
+              "transactionID": 1234567890,
+              "email": {"hash":"hashedinfo"},
+              "business": {"hash":"hashedinfo"},
+              "name": {"hash":"hashedinfo"}
+            }
+          }
+        }
+      ]
+    }
+  }
+}
