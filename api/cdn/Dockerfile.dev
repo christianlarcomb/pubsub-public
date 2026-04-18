@@ -1,0 +1,48 @@
+# Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved.
+# Created by: Christian Larcomb
+# This file is part of PubSub and is licensed under the GNU AGPLv3.
+# See the LICENSE file in the root directory or <https://www.gnu.org/licenses/>.
+
+# Note: Base image is pinned by digest; avoid constant `--platform` for better portability/linting.
+# Build context should be: api/ (parent directory)
+FROM node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5 AS cdn
+
+# Set metadata labels
+LABEL copyright="Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved. Licensed under AGPLv3."
+LABEL maintainer="Christian C. Larcomb | christian.c.larcomb@pubsubllc.com"
+LABEL description="Content Delivery Node (CDN): Responsible for all static asset storage management."
+LABEL environment="development"
+
+WORKDIR /usr/src/app
+# Needed for docker-compose healthchecks (uses curl)
+RUN apk add --no-cache curl
+
+# Ensure mount points exist (named volumes will mount over these at runtime)
+RUN mkdir -p /pubsub-ugc /pubsub-ugc-sequestered
+
+# Bake default assets into the image (NOT into the mounted UGC/sequestered volume directories).
+COPY cdn/assets/ ./default_assets/
+
+# Copy _ps_modules_ (shared modules) - dev mirrors prod structure (without webpack build)
+COPY _ps_modules_ ../_ps_modules_
+
+# Install deps (keep dev deps for debugging)
+COPY cdn/package.json ./
+RUN npm install --verbose
+
+# Copy service source files
+COPY cdn/global.middleware.js ./
+COPY cdn/main.js ./
+COPY cdn/middleware.js ./
+COPY cdn/sequestered-archive-janitor.js ./
+COPY cdn/webpack.config.js ./
+
+# Copy ps_modules symlinks as actual files (services import from ./ps_modules/)
+RUN mkdir -p ps_modules && \
+    cp ../_ps_modules_/LogMessage_t.js ps_modules/
+
+# Note: .env file is provided at runtime via docker-compose env_file, not baked into image
+COPY cdn/LICENSE ./
+
+# Dev entrypoint (no webpack build)
+ENTRYPOINT ["node", "main.js"]

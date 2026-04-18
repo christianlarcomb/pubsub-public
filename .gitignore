@@ -1,0 +1,74 @@
+# dependencies
+**/node_modules
+**/node_modules_runtime
+**/.pnp
+**/.pnp.js
+
+# documentation
+**/docs/*
+
+# testing
+**/coverage
+
+# production
+**/build
+**/dkr_staged_ps_modules
+**/dist
+
+# IDE Specific
+**/.idea
+**/.vscode/.settings
+**/.vscode/launch.json
+
+# info
+**/.htpasswd
+**/src/config.js
+**/.DS_Store
+**/.e2e.env
+**/.env
+**/.env.local
+**/.env.development.local
+**/.env.test.local
+**/.env.production.local
+
+# tokens/certificates
+**/*.keyfile
+**/*.pem
+**/*.csr
+**/*.crt
+**/*.key
+**/*.ext
+**/*.srl
+
+# logs
+**/npm-debug.log*
+**/yarn-debug.log*
+**/yarn-error.log*
+
+# packages
+**/package-lock.json
+**/poetry.lock
+
+# archives
+**/archives
+**/unarchives
+**/*.gz
+**/*.tar
+**/*.zip
+**/*.gpg
+**/*.md5sum
+**/*.sha256sum
+
+# dev gitlab runner ignores
+## these are all generated one runner starts
+**/tools/private-gitlab-runner/config
+**/tools/private-gitlab-runner/cache
+**/tools/private-gitlab-runner/logs
+
+# runtime dirs (cache flat files)
+**/_runtime_
+
+# e2e test artifacts
+api/test/e2e/test-results
+api/test/e2e/log_out
+api/test/e2e/playwright-report

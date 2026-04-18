@@ -1,0 +1,83 @@
+PubSub Brand Assets License
+================================================================================
+
+Copyright © 2022-2026 PubSub Global Inc. All Rights Reserved.
+
+The PubSub logos, wordmarks, and brand assets in this directory are proprietary
+and NOT covered by the AGPLv3 license that applies to the software source code.
+
+================================================================================
+RESTRICTIONS
+================================================================================
+
+You may NOT:
+  • Use these logos in derivative works or forks of PubSub
+  • Use these logos to represent modified versions of PubSub
+  • Use the "PubSub" name for your derivative work
+  • Modify, adapt, or create derivative works of these logos
+  • Use these logos in a manner that implies endorsement by PubSub Global Inc.
+  • Register trademarks or domain names incorporating the PubSub name/logo
+  • Create a service that could be confused with official PubSub services
+
+================================================================================
+FAIR USE ONLY
+================================================================================
+
+The ONLY permitted use of these logos is fair use, which includes:
+  • Educational materials, news articles, or commentary about PubSub
+  • Academic research or analysis
+  • Critical reviews or journalistic coverage
+
+All other uses are PROHIBITED. This means:
+  • You may NOT use these logos when running your own instance of PubSub
+  • You may NOT use these logos in production deployments (even unmodified)
+  • You may NOT use these logos in self-hosted environments
+  • You MUST create your own branding if deploying this software
+
+Exception: Use in production is permitted ONLY when explicitly authorized in
+writing by PubSub Global Inc., the copyright holder.
+
+================================================================================
+FORKS AND DERIVATIVES
+================================================================================
+
+If you create a fork or derivative work of the PubSub software (permitted
+under AGPLv3 for the code), you MUST:
+  • Remove ALL PubSub logos, wordmarks, and visual brand elements
+  • Choose a DIFFERENT name for your project (cannot include "PubSub")
+  • Create your own UNIQUE brand identity and visual design
+  • Differentiate your service to avoid user confusion with official PubSub
+  • Clearly indicate your project is a fork/derivative (not official PubSub)
+
+You may NOT create a service that could be confused with the official PubSub
+service. This means simply replacing logos is insufficient - you must create
+a visually distinct brand identity (including colors, logos, imagery, and
+visual design elements) to avoid user confusion.
+
+Example attribution for forks:
+  "Based on PubSub by PubSub Global Inc. (https://pubsub.example.com)"
+
+================================================================================
+COMMERCIAL USE & PARTNERSHIPS
+================================================================================
+
+For commercial use, partnerships, co-branding, or other licensing inquiries:
+
+  Email:   legal@pubsubglobalinc.com
+  Entity:  PubSub Global Inc.
+           8 The Grn, STE B
+           Dover, DE 19901
+           United States
+
+================================================================================
+ENFORCEMENT
+================================================================================
+
+PubSub Global Inc. reserves all rights to enforce these restrictions. 
+Unauthorized use may result in legal action.
+
+Trademark applications for PubSub branding are pending/in progress.
+
+================================================================================
+
+Last Updated: March 27, 2026

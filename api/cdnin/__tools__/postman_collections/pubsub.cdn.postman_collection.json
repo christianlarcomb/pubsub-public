@@ -1,0 +1,250 @@
+{
+	"info": {
+		"_postman_id": "2e92ab27-30e5-4940-a629-ccf28fee3a35",
+		"name": "PubSub CDN",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "8229336"
+	},
+	"item": [
+		{
+			"name": "Healthcheck",
+			"request": {
+				"auth": {
+					"type": "noauth"
+				},
+				"method": "GET",
+				"header": [
+					{
+						"key": "MS-Secure-Key",
+						"value": "REPLACE",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "http://localhost:43005/api/v1/cdn/healthcheck/",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "43005",
+					"path": [
+						"api",
+						"v1",
+						"cdn",
+						"healthcheck",
+						""
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Upload [card/Icon]",
+			"request": {
+				"auth": {
+					"type": "noauth"
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Context",
+						"value": "card",
+						"type": "text"
+					},
+					{
+						"key": "MS-Secure-Key",
+						"value": "REPLACE",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "formdata",
+					"formdata": [
+						{
+							"key": "imageFile",
+							"type": "file",
+							"src": ""
+						},
+						{
+							"key": "imageConfig",
+							"type": "file",
+							"src": ""
+						}
+					]
+				},
+				"url": {
+					"raw": "http://localhost:43005/api/v1/cdn/create",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "43005",
+					"path": [
+						"api",
+						"v1",
+						"cdn",
+						"create"
+					]
+				},
+				"description": "[CDN] Upload Bubble Images"
+			},
+			"response": []
+		},
+		{
+			"name": "Upload [card/attachment]",
+			"request": {
+				"auth": {
+					"type": "noauth"
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Context",
+						"value": "card",
+						"type": "text"
+					},
+					{
+						"key": "MS-Secure-Key",
+						"value": "REPLACE",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "formdata",
+					"formdata": [
+						{
+							"key": "imageFile",
+							"type": "file",
+							"src": ""
+						},
+						{
+							"key": "imageConfig",
+							"type": "file",
+							"src": ""
+						}
+					]
+				},
+				"url": {
+					"raw": "http://localhost:43005/api/v1/cdn/create",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "43005",
+					"path": [
+						"api",
+						"v1",
+						"cdn",
+						"create"
+					]
+				},
+				"description": "[CDN] Upload Bubble Images"
+			},
+			"response": []
+		},
+		{
+			"name": "Upload [user/avatar]",
+			"request": {
+				"auth": {
+					"type": "noauth"
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Context",
+						"value": "user",
+						"type": "text"
+					},
+					{
+						"key": "MS-Secure-Key",
+						"value": "REPLACE",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "formdata",
+					"formdata": [
+						{
+							"key": "imageFile",
+							"type": "file",
+							"src": ""
+						},
+						{
+							"key": "imageConfig",
+							"type": "file",
+							"src": ""
+						}
+					]
+				},
+				"url": {
+					"raw": "http://localhost:43005/api/v1/cdn/create",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "43005",
+					"path": [
+						"api",
+						"v1",
+						"cdn",
+						"create"
+					]
+				},
+				"description": "[CDN] Upload Bubble Images"
+			},
+			"response": []
+		},
+		{
+			"name": "Upload [user/banner]",
+			"request": {
+				"auth": {
+					"type": "noauth"
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Context",
+						"value": "user",
+						"type": "text"
+					},
+					{
+						"key": "MS-Secure-Key",
+						"value": "REPLACE",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "formdata",
+					"formdata": [
+						{
+							"key": "imageFile",
+							"type": "file",
+							"src": ""
+						},
+						{
+							"key": "imageConfig",
+							"type": "file",
+							"src": ""
+						}
+					]
+				},
+				"url": {
+					"raw": "http://localhost:43005/api/v1/cdn/create",
+					"protocol": "http",
+					"host": [
+						"localhost"
+					],
+					"port": "43005",
+					"path": [
+						"api",
+						"v1",
+						"cdn",
+						"create"
+					]
+				},
+				"description": "[CDN] Upload Bubble Images"
+			},
+			"response": []
+		}
+	]
+}

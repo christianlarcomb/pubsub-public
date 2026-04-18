@@ -1,0 +1,349 @@
+# ------------------------------
+# PROXY NODE NGINX CONFIGURATION
+# ------------------------------
+
+## PORT TABLE ##
+# Service | Port
+# ------------------------
+# -- Internal
+# CLIENT  | 80 (dev) || 443 (docker/nginx)
+# CORE    | 43000
+# STREAM  | 43010
+# MDBIN   | 43020
+# CRYPTO  | 43030
+# CDNIN   | 43040
+# SESSION | 43050
+# CHAT    | 43060
+# PAY     | 43070
+# -- External Services
+# MDB     | 43080
+# CDN     | 43090
+
+# --- Config Start ---
+
+worker_processes  auto;
+events { worker_connections 1024; }
+
+http {
+  # Correlation ID: Pass through x-request-id header if provided by client
+  # Application nodes will generate one if missing (see CorrelationIDMiddleware_t.js)
+  
+  # Rate-limiting Zones
+  limit_req_zone $binary_remote_addr zone=api_limit:10m rate=10r/s;
+  limit_req_zone $binary_remote_addr zone=cdn_limit:10m rate=30r/s;
+
+  # Canonical client IP (works for both paths):
+  # - Cloudflare -> proxy -> node: use CF-Connecting-IP
+  # - VPN/direct -> proxy -> node: use remote_addr
+  map $http_cf_connecting_ip $pubsub_client_ip {
+    default $http_cf_connecting_ip;
+    ""      $remote_addr;
+  }
+
+  upstream client      { server ${API_CLIENT_ADDR}:${API_CLIENT_PORT}; }
+  upstream core_api    { server ${API_CORE_ADDR}:${API_CORE_PORT}; }
+  upstream stream_api  { server ${API_STREAM_ADDR}:${API_STREAM_PORT}; }
+  upstream session_api { server ${API_SESSION_ADDR}:${API_SESSION_PORT}; }
+  upstream chat_api    { server ${API_CHAT_ADDR}:${API_CHAT_PORT}; }
+  upstream cdn_api     { server ${API_CDN_ADDR}:${API_CDN_PORT}; }
+  upstream pay_api     { server ${API_PAYIN_ADDR}:${API_PAYIN_PORT}; }
+
+  # Client Routing
+  server {
+    listen 443 ssl;
+
+    server_name localhost;
+
+    access_log        /var/log/nginx/reverse-access.log;
+    error_log         /var/log/nginx/reverse-error.log;
+
+    ssl_certificate     /etc/ssl/certs/cert.pem;
+    ssl_certificate_key /etc/ssl/certs/key.pem;
+
+    # Security Headers
+    # Dev proxy intentionally relaxes CSP to support proxied Vite dev preamble/HMR and hCaptcha workers.
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://js.hcaptcha.com; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ws: wss: http: https:; frame-src 'self' https://hcaptcha.com https://*.hcaptcha.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self';" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header X-XSS-Protection "1; mode=block" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    location / {
+      proxy_pass http://client;
+
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection 'upgrade';
+      proxy_set_header Host $host;
+      proxy_cache_bypass $http_upgrade;
+
+      proxy_set_header X-Real-IP $pubsub_client_ip;
+      proxy_set_header X-Forwarded-For $pubsub_client_ip;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Request-ID $http_x_request_id;
+
+      if ($http_user_agent ~* '^ELB-HealthChecker\/.*$') { return 200; }
+    }
+  }
+
+  # API Routing: Core
+  server {
+    listen 43000 ssl;
+    server_name  localhost;
+
+    access_log        /var/log/nginx/reverse-access.log;
+    error_log         /var/log/nginx/reverse-error.log;
+
+    ssl_certificate     /etc/ssl/certs/cert.pem;
+    ssl_certificate_key /etc/ssl/certs/key.pem;
+
+    # Security Headers
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' wss: https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self';" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header X-XSS-Protection "1; mode=block" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    client_max_body_size 10M;
+
+    location / {
+      limit_req zone=api_limit burst=20 nodelay;
+      
+      proxy_pass      http://core_api;
+      proxy_redirect  off;
+
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection 'upgrade';
+      proxy_set_header Host $host;
+      proxy_cache_bypass $http_upgrade;
+
+      proxy_set_header X-Real-IP $pubsub_client_ip;
+      proxy_set_header X-Forwarded-For $pubsub_client_ip;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Request-ID $http_x_request_id;
+
+      if ($http_user_agent ~* '^ELB-HealthChecker\/.*$') { return 200; }
+    }
+  }
+
+  # API Routing: Stream
+  server {
+    listen 43010 ssl;
+    server_name  localhost;
+
+    access_log        /var/log/nginx/reverse-access.log;
+    error_log         /var/log/nginx/reverse-error.log;
+
+    ssl_certificate     /etc/ssl/certs/cert.pem;
+    ssl_certificate_key /etc/ssl/certs/key.pem;
+
+    # Security Headers
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' wss: https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self';" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header X-XSS-Protection "1; mode=block" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    client_max_body_size 10M;
+
+    location / {
+      limit_req zone=api_limit burst=20 nodelay;
+
+      proxy_pass      http://stream_api;
+      proxy_redirect  off;
+
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection 'upgrade';
+      proxy_set_header Host $host;
+      proxy_cache_bypass $http_upgrade;
+
+      proxy_set_header X-Real-IP $pubsub_client_ip;
+      proxy_set_header X-Forwarded-For $pubsub_client_ip;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Request-ID $http_x_request_id;
+
+      if ($http_user_agent ~* '^ELB-HealthChecker\/.*$') { return 200; }
+    }
+  }
+
+  # API Routing: Session
+  server {
+    listen 43050 ssl;
+    server_name  localhost;
+
+    access_log        /var/log/nginx/reverse-access.log;
+    error_log         /var/log/nginx/reverse-error.log;
+
+    ssl_certificate     /etc/ssl/certs/cert.pem;
+    ssl_certificate_key /etc/ssl/certs/key.pem;
+
+    # Security Headers
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' wss: https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self';" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header X-XSS-Protection "1; mode=block" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    client_max_body_size 10M;
+
+    location / {
+      limit_req zone=api_limit burst=20 nodelay;
+
+      proxy_pass      http://session_api;
+      proxy_redirect  off;
+
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection 'upgrade';
+      proxy_set_header Host $host;
+      proxy_cache_bypass $http_upgrade;
+
+      proxy_set_header X-Real-IP $pubsub_client_ip;
+      proxy_set_header X-Forwarded-For $pubsub_client_ip;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Request-ID $http_x_request_id;
+
+      if ($http_user_agent ~* '^ELB-HealthChecker\/.*$') { return 200; }
+    }
+  }
+
+  # API Routing: Chat
+  server {
+    listen 43060 ssl;
+    server_name  localhost;
+
+    access_log        /var/log/nginx/reverse-access.log;
+    error_log         /var/log/nginx/reverse-error.log;
+
+    ssl_certificate     /etc/ssl/certs/cert.pem;
+    ssl_certificate_key /etc/ssl/certs/key.pem;
+
+    # Security Headers
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' wss: https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self';" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header X-XSS-Protection "1; mode=block" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    client_max_body_size 10M;
+
+    location / {
+      limit_req zone=api_limit burst=20 nodelay;
+
+      proxy_pass      http://chat_api;
+      proxy_redirect  off;
+
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection 'upgrade';
+      proxy_set_header Host $host;
+      proxy_cache_bypass $http_upgrade;
+
+      proxy_set_header X-Real-IP $pubsub_client_ip;
+      proxy_set_header X-Forwarded-For $pubsub_client_ip;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Request-ID $http_x_request_id;
+
+      if ($http_user_agent ~* '^ELB-HealthChecker\/.*$') { return 200; }
+    }
+  }
+
+  # API Routing: PAY
+  server {
+    listen 43070 ssl;
+    server_name  localhost;
+
+    access_log        /var/log/nginx/reverse-access.log;
+    error_log         /var/log/nginx/reverse-error.log;
+
+    ssl_certificate     /etc/ssl/certs/cert.pem;
+    ssl_certificate_key /etc/ssl/certs/key.pem;
+
+    # Security Headers
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' wss: https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self';" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header X-XSS-Protection "1; mode=block" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    client_max_body_size 10M;
+
+    # Exposing webhook endpoint for stripe api
+    location ~ ^/webhook/v1/pay/stripe/[a-zA-Z0-9_-]+$ {
+      proxy_pass      http://pay_api;
+      proxy_redirect  off;
+
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection 'upgrade';
+      proxy_set_header Host $host;
+      proxy_cache_bypass $http_upgrade;
+
+      proxy_set_header X-Real-IP $pubsub_client_ip;
+      proxy_set_header X-Forwarded-For $pubsub_client_ip;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Request-ID $http_x_request_id;
+
+      # If the agent is the EB Healthcheck, return 200
+      if ($http_user_agent ~* '^ELB-HealthChecker\/.*$') { return 200; }
+    }
+
+    # Block all other requests
+    location / {
+      return 403;
+    }
+  }
+
+  # API Routing: CDN
+  server {
+    listen 43090 ssl;
+    server_name  localhost;
+
+    access_log        /var/log/nginx/reverse-access.log;
+    error_log         /var/log/nginx/reverse-error.log;
+
+    ssl_certificate     /etc/ssl/certs/cert.pem;
+    ssl_certificate_key /etc/ssl/certs/key.pem;
+
+    # Security Headers
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' wss: https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self';" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header X-XSS-Protection "1; mode=block" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+
+    client_max_body_size 10M;
+
+    location / {
+      limit_req zone=cdn_limit burst=40 nodelay;
+
+      proxy_pass      http://cdn_api;
+      proxy_redirect  off;
+
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection 'upgrade';
+      proxy_set_header Host $host;
+      proxy_cache_bypass $http_upgrade;
+
+      proxy_set_header X-Real-IP $pubsub_client_ip;
+      proxy_set_header X-Forwarded-For $pubsub_client_ip;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Request-ID $http_x_request_id;
+
+      # If the agent is the EB Healthcheck, return 200
+      if ($http_user_agent ~* '^ELB-HealthChecker\/.*$') { return 200; }
+    }
+  }
+}
+
+# --- Config End ---

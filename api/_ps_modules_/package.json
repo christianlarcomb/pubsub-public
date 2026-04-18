@@ -1,0 +1,24 @@
+{
+  "name": "ps_modules",
+  "version": "260204",
+  "description": "Essential types and services to support PubSub nodes.",
+  "type": "module",
+  "author": "Christian C. Larcomb",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "eslint": "^9.18.0"
+  },
+  "dependencies": {
+    "axios": "1.15.0",
+    "cron": "^3.0.0",
+    "dotenv": "^16.0.3",
+    "express": "^4.22.1",
+    "long": "^5.2.1",
+    "socket.io": "^4.5.3",
+    "socket.io-client": "^4.7.2"
+  }
+}

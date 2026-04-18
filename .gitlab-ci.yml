@@ -1,0 +1,787 @@
+# Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved.
+# Created by: Christian Larcomb
+# This file is part of PubSub and is licensed under the GNU AGPLv3.
+# See the LICENSE file in the root directory or <https://www.gnu.org/licenses/>.
+
+#############
+# META INFO #
+#############
+
+workflow:
+  rules:
+    # Run for release tags (format: pubsub.<release type>.<yymmdd>.<hhmmss>)
+    # Example: pubsub.release.241228.143052 or pubsub.release-candidate.241228.143052
+    - if: '$CI_COMMIT_TAG =~ /^pubsub\.(release|release-candidate)\.\d{6}\.\d{6}$/'
+      when: always
+
+    # Run for ALL merge requests targeting develop (no source-branch naming requirement).
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "develop"'
+      when: always
+
+    # Run for develop branch (post-merge)
+    - if: '$CI_COMMIT_BRANCH == "develop"'
+      when: always
+
+    # Everything else: disable pipeline creation to avoid clutter
+    - when: never
+
+stages:
+  - preflight
+  - lint
+  - security-gate-1   # npm audits / dependency scanning
+  - security-gate-2   # source code scanning (semgrep, etc.)
+  - test
+  - install
+  - archive
+  - build-release
+  - predeploy
+  - deploy
+
+######################
+# PREDEFINED ANCHORS #
+######################
+# trigger rules
+.run_on_release_all_tags: &run_on_release_all_tags
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^pubsub\.(release|release-candidate)\.\d{6}\.\d{6}$/'
+      allow_failure: false
+      when: on_success
+
+.run_on_release_candidate_tags: &run_on_release_candidate_tags
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^pubsub\.release-candidate\.\d{6}\.\d{6}$/'
+      allow_failure: false
+      when: on_success
+
+.run_on_release_candidate_tags_manual: &run_on_release_candidate_tags_manual
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^pubsub\.release-candidate\.\d{6}\.\d{6}$/'
+      allow_failure: false
+      when: manual
+
+.run_on_release_tags: &run_on_release_tags
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^pubsub\.release\.\d{6}\.\d{6}$/'
+      allow_failure: false
+      when: on_success
+
+.run_on_release_tags_manual: &run_on_release_tags_manual
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^pubsub\.release\.\d{6}\.\d{6}$/'
+      allow_failure: false
+      when: manual
+
+.run_on_full_dev_cycle: &run_on_full_dev_cycle
+  allow_failure: false
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^pubsub\.(release|release-candidate)\.\d{6}\.\d{6}$/'
+      allow_failure: false
+      when: on_success
+    # Run for merge requests targeting develop (pre-merge validation)
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "develop"'
+      allow_failure: false
+      when: on_success
+    # Run for develop branch (post-merge)
+    - if: $CI_COMMIT_BRANCH == "develop"
+      allow_failure: false
+      when: on_success
+    # Pattern: PS-<issue-number>-<lowercase_description_with_underscores>
+    - if: $CI_COMMIT_BRANCH =~ /PS-[0-9]+-[a-z0-9_]+$/
+      allow_failure: false
+      when: manual
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+
+# installing lint deps
+.install_eslint: &install_eslint
+  - npm i -D eslint --ignore-scripts
+  - npm i -D eslint-plugin-react --ignore-scripts
+
+# dependency install
+.npm_install: &npm_install
+  - npm install --verbose
+  - npm prune --omit=dev
+
+# Artifact uploads can be flaky on some runners/networks; auto-retry to avoid manual reruns.
+.retry_artifact_uploads: &retry_artifact_uploads
+  max: 2
+  when:
+    - runner_system_failure
+    - api_failure
+
+# Verify Docker daemon is accessible via host socket
+.check_docker_daemon: &check_docker_daemon
+  - '[ -S /var/run/docker.sock ] && docker info >/dev/null 2>&1 || { echo "Error: Docker daemon not accessible via /var/run/docker.sock"; exit 1; }'
+
+# npm security audit
+# Generate package-lock.json if missing, then run audit
+.npm_audit: &npm_audit
+  - npm i --package-lock-only
+  - npm audit --omit=dev --audit-level=high
+
+################
+# PRE-PIPELINE #
+################
+verify_release_tag_on_develop:
+  <<: *run_on_release_all_tags
+  stage: preflight
+  allow_failure: false
+  tags:
+    - pubsub-private-runner
+  image:
+    name: alpine/git:v2.49.1@sha256:03f286375fb0275390265d6204d5c3aacc5a07851da77746e9ada894fb656c1e
+    entrypoint: [""]
+  script:
+    - git fetch origin develop
+    - |
+      if git merge-base --is-ancestor "$CI_COMMIT_SHA" "origin/develop"; then
+        echo "Release tag $CI_COMMIT_TAG is on origin/develop"
+      else
+        echo "ERROR: Release tag $CI_COMMIT_TAG ($CI_COMMIT_SHA) is not reachable from origin/develop"
+        exit 1
+      fi
+
+########
+# LINT #
+########
+lint:client:
+  <<: *run_on_full_dev_cycle
+  stage: lint
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  before_script:
+    - cd client
+    - *install_eslint
+  script:
+    - npm run lint
+
+lint:core:
+  <<: *run_on_full_dev_cycle
+  stage: lint
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  before_script:
+    - cd api/core
+    - *install_eslint
+  script:
+    - npm run lint
+
+lint:crypto:
+  <<: *run_on_full_dev_cycle
+  stage: lint
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  before_script:
+    - cd api/crypto
+    - *install_eslint
+  script:
+    - npm run lint
+
+lint:payin:
+  <<: *run_on_full_dev_cycle
+  stage: lint
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  before_script:
+    - cd api/payin
+    - *install_eslint
+  script:
+    - npm run lint
+
+lint:session:
+  <<: *run_on_full_dev_cycle
+  stage: lint
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  before_script:
+    - cd api/session
+    - *install_eslint
+  script:
+    - npm run lint
+
+lint:chat:
+  <<: *run_on_full_dev_cycle
+  stage: lint
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  before_script:
+    - cd api/chat
+    - *install_eslint
+  script:
+    - npm run lint
+
+lint:stream:
+  <<: *run_on_full_dev_cycle
+  stage: lint
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  before_script:
+    - cd api/stream
+    - *install_eslint
+  script:
+    - npm run lint
+
+lint:cdnin:
+  <<: *run_on_full_dev_cycle
+  stage: lint
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  before_script:
+    - cd api/cdnin
+    - *install_eslint
+  script:
+    - npm run lint
+
+lint:mdbin:
+  <<: *run_on_full_dev_cycle
+  stage: lint
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  before_script:
+    - cd api/mdbin
+    - *install_eslint
+  script:
+    - npm run lint
+
+lint:cdn:
+  <<: *run_on_full_dev_cycle
+  stage: lint
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  before_script:
+    - cd api/cdn
+    - *install_eslint
+  script:
+    - npm run lint
+
+############
+# SECURITY #
+############
+
+####### SECURITY GATE 1 - DEPENDENCY/PACKAGE AUDITS ######
+
+dep-audit:client:
+  <<: *run_on_full_dev_cycle
+  stage: security-gate-1
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  before_script:
+    - cd client
+  script:
+    - *npm_audit
+
+dep-audit:core:
+  <<: *run_on_full_dev_cycle
+  stage: security-gate-1
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  before_script:
+    - cd api/core
+  script:
+    - *npm_audit
+
+dep-audit:crypto:
+  <<: *run_on_full_dev_cycle
+  stage: security-gate-1
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  before_script:
+    - cd api/crypto
+  script:
+    - *npm_audit
+
+dep-audit:payin:
+  <<: *run_on_full_dev_cycle
+  stage: security-gate-1
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  before_script:
+    - cd api/payin
+  script:
+    - *npm_audit
+
+dep-audit:session:
+  <<: *run_on_full_dev_cycle
+  stage: security-gate-1
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  before_script:
+    - cd api/session
+  script:
+    - *npm_audit
+
+dep-audit:chat:
+  <<: *run_on_full_dev_cycle
+  stage: security-gate-1
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  before_script:
+    - cd api/chat
+  script:
+    - *npm_audit
+
+dep-audit:stream:
+  <<: *run_on_full_dev_cycle
+  stage: security-gate-1
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  before_script:
+    - cd api/stream
+  script:
+    - *npm_audit
+
+dep-audit:cdnin:
+  <<: *run_on_full_dev_cycle
+  stage: security-gate-1
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  before_script:
+    - cd api/cdnin
+  script:
+    - *npm_audit
+
+dep-audit:mdbin:
+  <<: *run_on_full_dev_cycle
+  stage: security-gate-1
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  before_script:
+    - cd api/mdbin
+  script:
+    - *npm_audit
+
+dep-audit:cdn:
+  <<: *run_on_full_dev_cycle
+  stage: security-gate-1
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  before_script:
+    - cd api/cdn
+  script:
+    - *npm_audit
+
+####### SECURITY GATE 2 - SOURCE CODE SCANNING (SEMGREP, FUTURE SAST, ETC.) ######
+
+src-audit:semgrep-critical:
+  <<: *run_on_full_dev_cycle
+  stage: security-gate-2
+  tags:
+    - pubsub-private-runner
+  image: semgrep/semgrep:1.157.0@sha256:17d89ddd91a7729bbd5de09402f7f79a70204289e2a94635086e9db532a495f2
+  variables:
+    SEMGREP_SRC_DIRECTORY: "${CI_PROJECT_DIR}"
+  script:
+    - export SEMGREP_SRC_DIRECTORY="${CI_PROJECT_DIR}"
+    - cd "${CI_PROJECT_DIR}"
+    # Blocking pass: focused on higher-signal security patterns and secrets.
+    - semgrep scan --config=p/security-audit --config=p/secrets --sarif --output .semgrep-critical.sarif --error
+  artifacts:
+    when: always
+    paths:
+      - .semgrep-critical.sarif
+    expire_in: 1 week
+
+src-audit:semgrep-auto:
+  <<: *run_on_full_dev_cycle
+  stage: security-gate-2
+  tags:
+    - pubsub-private-runner
+  image: semgrep/semgrep:1.157.0@sha256:17d89ddd91a7729bbd5de09402f7f79a70204289e2a94635086e9db532a495f2
+  variables:
+    SEMGREP_SRC_DIRECTORY: "${CI_PROJECT_DIR}"
+  script:
+    - export SEMGREP_SRC_DIRECTORY="${CI_PROJECT_DIR}"
+    - cd "${CI_PROJECT_DIR}"
+    # Non-blocking discovery pass: broader checks for additional review.
+    - semgrep scan --config=auto --sarif --output .semgrep-auto.sarif
+  artifacts:
+    when: always
+    paths:
+      - .semgrep-auto.sarif
+    expire_in: 1 week
+
+########
+# TEST #
+########
+test:e2e:
+  <<: *run_on_full_dev_cycle
+  stage: test
+  allow_failure: false
+  tags:
+    - pubsub-private-runner
+  # Pinned to arm64 digest for reproducibility and security
+  image: docker:29.1.3-cli@sha256:775c5032f22b2862f8eb5194fe2d5109ded8b8f809cc86d8fa9119d0911b632c
+  variables:
+    DOCKER_HOST: unix:///var/run/docker.sock
+  before_script:
+    - |
+      # Ensure openssl and curl are available for dev cert generation and health checks (used by run-e2e.sh)
+      if ! command -v openssl >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; then
+        echo "Installing openssl and curl..."
+        apk add --no-cache openssl curl >/dev/null
+      fi
+    - *check_docker_daemon
+  script:
+    - ./api/test/e2e/scripts/run-e2e.sh
+  artifacts:
+    paths:
+      - api/test/e2e/test-results
+      - api/test/e2e/log_out
+      - api/test/e2e/playwright-report
+    when: always
+    expire_in: 1 week
+
+########################
+# INSTALL DEPENDENCIES #
+########################
+###########
+# ARCHIVE #
+###########
+archive:app:release-candidate:
+  stage: archive
+  retry: *retry_artifact_uploads
+  allow_failure: true
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^pubsub\.release-candidate\.\d{6}\.\d{6}$/'
+      when: manual
+      allow_failure: true
+    - when: never
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  environment:
+    name: release-candidate
+  dependencies: []
+  before_script:
+    - apk update && apk add --no-cache bash tar gnupg
+  script:
+    - ./tools/archive_factory/arcfac.sh -n "$CI_COMMIT_TAG.src" -d ./
+  artifacts:
+    paths:
+      - ./out/archives/$CI_COMMIT_TAG.src
+    expire_in: 1 week
+
+archive:app:release:
+  <<: *run_on_release_tags
+  stage: archive
+  retry: *retry_artifact_uploads
+  allow_failure: false
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  environment:
+    name: release
+  dependencies: []
+  before_script:
+    - apk update && apk add --no-cache bash tar gnupg
+  script:
+    - ./tools/archive_factory/arcfac.sh -n "$CI_COMMIT_TAG.src" -d ./
+  artifacts:
+    paths:
+      - ./out/archives/$CI_COMMIT_TAG.src
+    expire_in: 1 week
+
+archive:dependencies:release-candidate:
+  stage: archive
+  retry: *retry_artifact_uploads
+  allow_failure: true
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^pubsub\.release-candidate\.\d{6}\.\d{6}$/'
+      when: manual
+      allow_failure: true
+    - when: never
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  environment:
+    name: release-candidate
+  before_script:
+    - apk update && apk add --no-cache bash tar gnupg python3 py3-pip make g++
+    # Install dependencies for all services (Dockerfiles will use these)
+    - cd _ps_modules_ && npm install --verbose && npm prune --omit=dev && cd ..
+    - cd client && npm install --verbose && npm prune --omit=dev && cd ..
+    - cd api/core && npm install --verbose && npm prune --omit=dev && cd ../..
+    - cd api/crypto && npm install --verbose && npm prune --omit=dev && cd ../..
+    - cd api/payin && npm install --verbose && npm prune --omit=dev && cd ../..
+    - cd api/session && npm install --verbose && npm prune --omit=dev && cd ../..
+    - cd api/chat && npm install --verbose && npm prune --omit=dev && cd ../..
+    - cd api/stream && apk add --no-cache meson ninja linux-headers pkgconf file && npm install --verbose && npm prune --omit=dev && cd ../..
+    - cd api/mdbin && npm install --verbose && npm prune --omit=dev && cd ../..
+    - cd api/cdnin && npm install --verbose && npm prune --omit=dev && cd ../..
+    - cd api/cdn && npm install --verbose && npm prune --omit=dev && cd ../..
+  script:
+    - ./tools/archive_factory/arcfac.sh -n "$CI_COMMIT_TAG.node_modules" -d ./ -N
+  artifacts:
+    paths:
+      - ./out/archives/$CI_COMMIT_TAG.node_modules
+    expire_in: 1 week
+
+archive:dependencies:release:
+  <<: *run_on_release_tags
+  stage: archive
+  retry: *retry_artifact_uploads
+  allow_failure: false
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  environment:
+    name: release
+  before_script:
+    - apk update && apk add --no-cache bash tar gnupg python3 py3-pip make g++
+    # Install dependencies for all services (Dockerfiles will use these)
+    - cd _ps_modules_ && npm install --verbose && npm prune --omit=dev && cd ..
+    - cd client && npm install --verbose && npm prune --omit=dev && cd ..
+    - cd api/core && npm install --verbose && npm prune --omit=dev && cd ../..
+    - cd api/crypto && npm install --verbose && npm prune --omit=dev && cd ../..
+    - cd api/payin && npm install --verbose && npm prune --omit=dev && cd ../..
+    - cd api/session && npm install --verbose && npm prune --omit=dev && cd ../..
+    - cd api/chat && npm install --verbose && npm prune --omit=dev && cd ../..
+    - cd api/stream && apk add --no-cache meson ninja linux-headers pkgconf file && npm install --verbose && npm prune --omit=dev && cd ../..
+    - cd api/mdbin && npm install --verbose && npm prune --omit=dev && cd ../..
+    - cd api/cdnin && npm install --verbose && npm prune --omit=dev && cd ../..
+    - cd api/cdn && npm install --verbose && npm prune --omit=dev && cd ../..
+  script:
+    - ./tools/archive_factory/arcfac.sh -n "$CI_COMMIT_TAG.node_modules" -d ./ -N
+  artifacts:
+    paths:
+      - ./out/archives/$CI_COMMIT_TAG.node_modules
+    expire_in: 1 week
+
+#########
+# BUILD #
+#########
+###########
+# BUILD   #
+# Client Node Special Case for .env Generation
+# - React client embeds environment variables at build time.
+# - Unlike Node.js services (which read .env at runtime), the client MUST have its
+#   .env fully populated BEFORE `npm run build`.
+# - The client is built inside `client/Dockerfile.prod` (builder stage) during `generate:docker_images:*`.
+###########
+# API service build jobs removed - Dockerfiles now handle building in multi-stage builds
+# This ensures consistency between local, CI, and production environments
+
+##########
+# DEPLOY #
+##########
+generate:docker_images:release_candidate:
+  <<: *run_on_release_candidate_tags
+  stage: predeploy
+  tags:
+    - pubsub-private-runner
+  image: docker:29.1.3-cli@sha256:775c5032f22b2862f8eb5194fe2d5109ded8b8f809cc86d8fa9119d0911b632c
+  environment:
+    name: release-candidate
+  variables:
+    DOCKER_HOST: unix:///var/run/docker.sock
+    COMPOSE_FILE_PATH: docker-compose.release_and_release_candidate.yml
+  before_script:
+    - *check_docker_daemon
+    # Git LFS files must be explicitly fetched before Docker build
+    # GitLab CI clones the repository but does NOT automatically fetch LFS files by default.
+    # Without this step, Docker builds would only see LFS pointer files (~130 bytes each)
+    # instead of the actual model files (e.g., 410MB for cdnin NSFW detection model).
+    # The Dockerfile COPY commands need the actual files, not pointers.
+    # Note: 'git lfs pull' fetches and checks out LFS files for the current commit only (not all branches).
+    - apk update && apk add --no-cache bash git git-lfs nodejs gettext
+    - git lfs install
+    - git lfs pull
+    # Ensure generated .env files exist and are populated BEFORE docker builds run.
+    # This is required for the client build stage (React embeds env at build-time).
+    - ./cicd/utilities/multi.gen_envs.sh
+    - ./cicd/utilities/ci.apply_env_overrides.sh
+  script:
+    - ./cicd/utilities/dockerize.build_nodes.sh
+  after_script:
+    # Clean up Docker resources after images are pushed to registry
+    # Use a job-unique image tag to avoid collisions on shared runners.
+    # Only remove :latest if it still points at THIS job's version-tagged image.
+    - |
+      COMPOSE_PROJECT_NAME="pubsub-build-${CI_JOB_ID}"
+      BUILD_IMAGE_TAG="build-${CI_PIPELINE_ID:-0}-${CI_JOB_ID:-0}"
+      export COMPOSE_PROJECT_NAME BUILD_IMAGE_TAG
+
+      # Remove images built by this compose project (they're now in the registry)
+      docker compose -p "$COMPOSE_PROJECT_NAME" -f docker-compose.release_and_release_candidate.yml down --rmi all --volumes --remove-orphans 2>/dev/null || true
+      docker compose -p "$COMPOSE_PROJECT_NAME" -f docker-compose.release_and_release_candidate.yml rm -f 2>/dev/null || true
+
+      # Remove registry tags created by this job without impacting concurrent jobs.
+      # (We only delete :latest if it matches the version tag's image ID.)
+      SERVICES="proxy client core crypto payin session chat stream mdbin cdnin mdb cdn"
+      for svc in $SERVICES; do
+        v="${CI_REGISTRY_IMAGE}/${svc}:${CI_COMMIT_TAG}"
+        l="${CI_REGISTRY_IMAGE}/${svc}:latest"
+        id_v="$(docker images -q "$v" 2>/dev/null || true)"
+        id_l="$(docker images -q "$l" 2>/dev/null || true)"
+        if [ -n "$id_v" ] && [ -n "$id_l" ] && [ "$id_v" = "$id_l" ]; then
+          docker rmi "$l" 2>/dev/null || true
+        fi
+        if [ -n "$id_v" ]; then
+          docker rmi "$v" 2>/dev/null || true
+        fi
+      done
+
+      # Remove only dangling images (orphaned layers, not base images)
+      docker image prune -f || true
+      # Remove build cache older than 24 hours (preserves recent cache for concurrent builds)
+      docker builder prune -af --filter "until=24h" || true
+    # Show remaining disk space for monitoring
+    - df -h / || true
+
+generate:docker_images:release:
+  <<: *run_on_release_tags
+  stage: predeploy
+  tags:
+    - pubsub-private-runner
+  image: docker:29.1.3-cli@sha256:775c5032f22b2862f8eb5194fe2d5109ded8b8f809cc86d8fa9119d0911b632c
+  environment:
+    name: release
+  variables:
+    DOCKER_HOST: unix:///var/run/docker.sock
+    COMPOSE_FILE_PATH: docker-compose.release_and_release_candidate.yml
+  before_script:
+    - *check_docker_daemon
+    # Git LFS files must be explicitly fetched before Docker build
+    # GitLab CI clones the repository but does NOT automatically fetch LFS files by default.
+    # Without this step, Docker builds would only see LFS pointer files (~130 bytes each)
+    # instead of the actual model files (e.g., 410MB for cdnin NSFW detection model).
+    # The Dockerfile COPY commands need the actual files, not pointers.
+    # Note: 'git lfs pull' fetches and checks out LFS files for the current commit only (not all branches).
+    - apk update && apk add --no-cache bash git git-lfs nodejs gettext
+    - git lfs install
+    - git lfs pull
+    # Ensure generated .env files exist and are populated BEFORE docker builds run.
+    # This is required for the client build stage (React embeds env at build-time).
+    - ./cicd/utilities/multi.gen_envs.sh
+    - ./cicd/utilities/ci.apply_env_overrides.sh
+  script:
+    - ./cicd/utilities/dockerize.build_nodes.sh
+  after_script:
+    # Clean up Docker resources after images are pushed to registry
+    # Use docker compose with unique project name to isolate and remove only resources from this build
+    # This ensures isolation from concurrent pipelines (similar to E2E test cleanup)
+    # COMPOSE_PROJECT_NAME is set by dockerize.build_nodes.sh to pubsub-build-${CI_JOB_ID}
+    - |
+      COMPOSE_PROJECT_NAME="pubsub-build-${CI_JOB_ID}"
+      BUILD_IMAGE_TAG="build-${CI_PIPELINE_ID:-0}-${CI_JOB_ID:-0}"
+      export COMPOSE_PROJECT_NAME BUILD_IMAGE_TAG
+      # Remove images built by this compose project (they're now in the registry)
+      docker compose -p "$COMPOSE_PROJECT_NAME" -f docker-compose.release_and_release_candidate.yml down --rmi all --volumes --remove-orphans 2>/dev/null || true
+      # Remove any containers that might have been created (shouldn't be any, but safety net)
+      docker compose -p "$COMPOSE_PROJECT_NAME" -f docker-compose.release_and_release_candidate.yml rm -f 2>/dev/null || true
+
+    # Remove registry tags created by this job without impacting concurrent jobs.
+    # (We only delete :latest if it matches the version tag's image ID.)
+    - |
+      SERVICES="proxy client core crypto payin session chat stream mdbin cdnin mdb cdn"
+      for svc in $SERVICES; do
+        v="${CI_REGISTRY_IMAGE}/${svc}:${CI_COMMIT_TAG}"
+        l="${CI_REGISTRY_IMAGE}/${svc}:latest"
+        id_v="$(docker images -q "$v" 2>/dev/null || true)"
+        id_l="$(docker images -q "$l" 2>/dev/null || true)"
+        if [ -n "$id_v" ] && [ -n "$id_l" ] && [ "$id_v" = "$id_l" ]; then
+          docker rmi "$l" 2>/dev/null || true
+        fi
+        if [ -n "$id_v" ]; then
+          docker rmi "$v" 2>/dev/null || true
+        fi
+      done
+
+    # Remove only dangling images (orphaned layers, not base images)
+    - docker image prune -f || true
+    # Remove build cache older than 24 hours (preserves recent cache for concurrent builds)
+    - docker builder prune -af --filter "until=24h" || true
+    # Show remaining disk space for monitoring
+    - df -h / || true
+
+deploy:release-candidate:
+  <<: *run_on_release_candidate_tags_manual
+  stage: deploy
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  environment:
+    name: release-candidate
+  dependencies: []
+  before_script:
+    - apk update && apk add --no-cache bash tar gettext openssh-client rsync
+    # Generate .env files from templates and apply CI/CD variable overrides
+    - ./cicd/utilities/multi.gen_envs.sh
+    - ./cicd/utilities/ci.apply_env_overrides.sh
+  script:
+    - ./cicd/utilities/deploy_to_oci.sh --oci-uri="${DEPLOY_OCI_URI}"
+
+deploy:release:
+  <<: *run_on_release_tags_manual
+  stage: deploy
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  environment:
+    name: release
+  dependencies: []
+  before_script:
+    - apk update && apk add --no-cache bash tar gettext openssh-client rsync
+    # Generate .env files from templates and apply CI/CD variable overrides
+    - ./cicd/utilities/multi.gen_envs.sh
+    - ./cicd/utilities/ci.apply_env_overrides.sh
+  script:
+    - ./cicd/utilities/deploy_to_oci.sh --oci-uri="${DEPLOY_OCI_URI}"
+
+# Note: Delete this job if you do not need it - your forked repo may be public already.
+publish:agplv3:
+  <<: *run_on_release_tags_manual
+  stage: deploy
+  tags:
+    - pubsub-private-runner
+  image: node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5
+  environment:
+    name: agplv3-publication
+  before_script:
+    - apk add --no-cache git git-lfs openssh-client rsync
+    - git lfs install
+    - git lfs pull
+    - mkdir -p ~/.ssh
+    - echo "$AGPLV3_PUBLICATION_DEPLOY_KEY_BASE64" | base64 -d > ~/.ssh/id_ed25519
+    - chmod 600 ~/.ssh/id_ed25519
+    - ssh-keyscan $AGPLV3_PUBLICATION_HOST >> ~/.ssh/known_hosts
+  script:
+    - |
+      PUBLICATION_DIR="$(mktemp -d)"
+      PUBLICATION_PRODUCER="${AGPLV3_PUBLICATION_CONTRACTED_PRODUCER:-PubSub Global Inc.}"
+      PUBLICATION_MESSAGE="App: PubSub CLI/API/TEST/CI/TOOLS | Producer: ${PUBLICATION_PRODUCER} | Version: ${CI_COMMIT_TAG}"
+
+      rsync -a \
+        --exclude='.git/' \
+        --exclude='.cursor/' \
+        --exclude='node_modules/' \
+        ./ "${PUBLICATION_DIR}/"
+
+      cd "${PUBLICATION_DIR}"
+      git init -b main
+      git remote add public "$AGPLV3_PUBLICATION_REPO_URL"
+      git add .
+      git -c user.name="PubSub Release Publisher" -c user.email="no-reply@pubsubllc.com" commit -m "$PUBLICATION_MESSAGE"
+      git tag "$CI_COMMIT_TAG"
+      git lfs push public "refs/tags/$CI_COMMIT_TAG"
+      git push public "refs/tags/$CI_COMMIT_TAG:refs/tags/$CI_COMMIT_TAG"
