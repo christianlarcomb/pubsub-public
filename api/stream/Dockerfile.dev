@@ -1,0 +1,73 @@
+# Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved.
+# Created by: Christian Larcomb
+# This file is part of PubSub and is licensed under the GNU AGPLv3.
+# See the LICENSE file in the root directory or <https://www.gnu.org/licenses/>.
+
+# Note: Base image is pinned by digest; avoid constant `--platform` for better portability/linting.
+# Build context should be: api/ (parent directory)
+# mediasoup will build from source on ARM64 in our environment
+FROM node:24.12.0-slim@sha256:9c57900934cd12233468fc113e26ea4ae0ace5fc64b43a4e748ab6c0dcb8a920 AS stream
+
+# Set metadata labels
+LABEL copyright="Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved. Licensed under AGPLv3."
+LABEL maintainer="Christian C. Larcomb | christian.c.larcomb@pubsubllc.com"
+LABEL description="Stream: Responsible for all voice and video stream management."
+LABEL environment="development"
+
+# Install build dependencies for mediasoup (libwebrtc compile)
+RUN apt-get update && apt-get install -y \
+    python3 python3-pip make g++ meson ninja-build linux-libc-dev pkg-config file curl \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /usr/src/app
+
+# Copy _ps_modules_ (shared modules) - dev mirrors prod structure (without webpack build)
+COPY _ps_modules_ ../_ps_modules_
+
+# Install deps (keep dev deps for debugging)
+# NOTE: Install with --ignore-scripts so we can patch mediasoup's vendored libwebrtc before postinstall.
+COPY stream/package.json ./
+RUN npm install --verbose --ignore-scripts
+
+# Patch mediasoup's vendored libwebrtc header for ARM64 builds
+RUN set -eux; \
+  HDR="node_modules/mediasoup/worker/deps/libwebrtc/libwebrtc/api/network_state_predictor.h"; \
+  test -f "$HDR"; \
+  grep -qE '^[[:space:]]*#include[[:space:]]+<cstdint>' "$HDR" || \
+    sed -i 's@^#include <vector>$@#include <vector>\\\n#include <cstdint>@' "$HDR"
+
+# Now run mediasoup's postinstall explicitly (downloads toolchain pieces + compiles mediasoup-worker on ARM64)
+RUN cd node_modules/mediasoup && node npm-scripts.mjs postinstall
+
+# Pin worker binary explicitly to avoid any path surprises.
+ENV MEDIASOUP_WORKER_BIN=/usr/src/app/node_modules/mediasoup/worker/out/Release/mediasoup-worker
+RUN chmod +x "$MEDIASOUP_WORKER_BIN"
+
+# Copy service source files
+COPY stream/Stream_APIware_t.js ./
+COPY stream/Stream_Periodics_t.js ./
+COPY stream/Stream_Session_Client_t.js ./
+COPY stream/Stream_Socketware_t.js ./
+COPY stream/main.js ./
+COPY stream/webpack.config.js ./
+
+# Copy ps_modules symlinks as actual files (services import from ./ps_modules/)
+RUN mkdir -p ps_modules && \
+    cp ../_ps_modules_/APIware_t.js ps_modules/ && \
+    cp ../_ps_modules_/App_t.js ps_modules/ && \
+    cp ../_ps_modules_/CommonAPIMiddleware_t.js ps_modules/ && \
+    cp ../_ps_modules_/CommonHelperFuncs_t.js ps_modules/ && \
+    cp ../_ps_modules_/CommonPeriodics_t.js ps_modules/ && \
+    cp ../_ps_modules_/CommonSocketMiddleware_t.js ps_modules/ && \
+    cp ../_ps_modules_/EventIdentifier_t.js ps_modules/ && \
+    cp ../_ps_modules_/LogMessage_t.js ps_modules/ && \
+    cp ../_ps_modules_/PeriodicsScheduler_t.js ps_modules/ && \
+    cp ../_ps_modules_/PubSubClock_t.js ps_modules/ && \
+    cp ../_ps_modules_/Session_Client_t.js ps_modules/ && \
+    cp ../_ps_modules_/Socketware_t.js ps_modules/
+
+# Note: .env file is provided at runtime via docker-compose env_file, not baked into image
+COPY stream/LICENSE ./
+
+# Dev entrypoint (no webpack build)
+ENTRYPOINT ["node", "main.js"]

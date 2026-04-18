@@ -1,0 +1,53 @@
+# Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved.
+# Created by: Christian Larcomb
+# This file is part of PubSub and is licensed under the GNU AGPLv3.
+# See the LICENSE file in the root directory or <https://www.gnu.org/licenses/>.
+
+# Note: Base image is pinned by digest; avoid constant `--platform` for better portability/linting.
+# Build context should be: api/ (parent directory)
+FROM node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5 AS core
+
+# Set metadata labels
+LABEL copyright="Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved. Licensed under AGPLv3."
+LABEL maintainer="Christian C. Larcomb | christian.c.larcomb@pubsubllc.com"
+LABEL description="Central Orbit Relay Environment (CORE): Responsible for receiving/constructing/relaying requests and providing them to applications within the network."
+LABEL environment="development"
+
+WORKDIR /usr/src/app
+# Needed for docker-compose healthchecks (uses curl)
+RUN apk add --no-cache curl
+
+# Copy _ps_modules_ (shared modules) - dev mirrors prod structure (without webpack build)
+COPY _ps_modules_ ../_ps_modules_
+
+# Install deps (keep dev deps for debugging)
+COPY core/package.json ./
+RUN npm install --verbose
+
+# Copy service source files
+COPY core/Core_APIware_t.js ./
+COPY core/Core_Session_Client_t.js ./
+COPY core/Core_Periodics_t.js ./
+COPY core/main.js ./
+COPY core/helpers/ ./helpers/
+COPY core/webpack.config.js ./
+
+# Copy ps_modules symlinks as actual files (services import from ./ps_modules/)
+RUN mkdir -p ps_modules && \
+    cp ../_ps_modules_/APIware_t.js ps_modules/ && \
+    cp ../_ps_modules_/App_t.js ps_modules/ && \
+    cp ../_ps_modules_/CommonAPIMiddleware_t.js ps_modules/ && \
+    cp ../_ps_modules_/CommonHelperFuncs_t.js ps_modules/ && \
+    cp ../_ps_modules_/CommonSocketMiddleware_t.js ps_modules/ && \
+    cp ../_ps_modules_/EventIdentifier_t.js ps_modules/ && \
+    cp ../_ps_modules_/LogMessage_t.js ps_modules/ && \
+    cp ../_ps_modules_/PeriodicsScheduler_t.js ps_modules/ && \
+    cp ../_ps_modules_/PubSubClock_t.js ps_modules/ && \
+    cp ../_ps_modules_/Session_Client_t.js ps_modules/ && \
+    cp ../_ps_modules_/Socketware_t.js ps_modules/
+
+# Note: .env file is provided at runtime via docker-compose env_file, not baked into image
+COPY core/LICENSE ./
+
+# Dev entrypoint (no webpack build)
+ENTRYPOINT ["node", "main.js"]
