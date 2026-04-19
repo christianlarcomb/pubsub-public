@@ -1,0 +1,336 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        // CLIENT (EDGE) CONFIGURATION
+        {
+            // "type": "msedge",  // for vscode
+            "type": "pwa-msedge", // for cursor
+            "name": "React App (Edge)",
+            "request": "launch",
+            // "url": "http://0.0.0.0:3000",
+            "url": "https://10.0.0.165",
+            "cwd": "${workspaceFolder}/client",
+            "webRoot": "${workspaceFolder}/client/src",
+            "sourceMaps": true,
+            "trace": true,
+            "preLaunchTask": "Start React App",
+            "skipFiles": [
+                "<node_internals>/**",
+                "${workspaceFolder}/node_modules/**",
+                "**/webpack/**",
+                "**/@vite/**",
+                "**/vite/**",
+                "**/react-refresh/**",
+                "**/hot/**"
+            ]
+        },
+
+        // SPACER
+        { "name": "⏤" },
+
+        // OS EXTERNAL NODES
+        // CDN CONFIGURATION
+        { "name": "1. Cdn (RUN IN DOCKER)" },
+        { "name": "2. Mdb (RUN IN DOCKER)" },
+
+        // SPACER
+        { "name": "⏤⏤" },
+        
+        // MDBIN CONFIGURATION
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "3. MdbIn",
+            "program": "${workspaceFolder}/api/mdbin/main.js",
+            "cwd": "${workspaceFolder}/api/mdbin",
+            "env": {
+                "API_MS_SECURE_KEY": "REPLACE",
+                "API_TRUSTED_INTERNAL_CIDRS": "",
+                "API_PROTO": "http",
+                "API_MDBIN_ADDR": "0.0.0.0",
+                "API_CRYPTO_ADDR": "0.0.0.0",
+                "API_MDB_ADDR": "0.0.0.0",
+                "API_MDBIN_PORT": "43020",
+                "API_CRYPTO_PORT": "43030",
+                "API_MDB_PORT": "43080",
+                "LOG_LEVEL": "INFO,WARN,ERR,DBG",
+                "NODE_ENV": "development",
+                "API_META_NAME": "MdbIn",
+                "API_META_VERSION": "v1",
+                "API_META_EPOCH": "1722816000000",
+                "API_DATA_SALT": "REPLACE",
+                "API_JWT_SECRET": "REPLACE",
+                "API_MDB_USR_AND_PASS": "appAccess:REPLACE",
+                "API_MDB_OPTS": "?retryWrites=true&w=majority&replicaSet=rs0&authSource=PubSub_MDB&directConnection=true",
+                "API_MDB_DB_NAME": "PubSub_MDB",
+                "API_MDB_USER_LIMIT": "25",
+                "API_PLAYWRIGHT_MODE": "false"
+            },
+            "console": "integratedTerminal",
+            "internalConsoleOptions": "neverOpen"
+        },
+
+        // CORE CONFIGURATION
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "4. Core",
+            "program": "${workspaceFolder}/api/core/main.js",
+            "cwd": "${workspaceFolder}/api/core",
+            "env": {
+                "API_MS_SECURE_KEY": "REPLACE",
+                "API_TRUSTED_INTERNAL_CIDRS": "",
+                "API_PROTO": "http",
+                "API_CORE_ADDR": "0.0.0.0",
+                "API_STREAM_ADDR": "0.0.0.0",
+                "API_MDBIN_ADDR": "0.0.0.0",
+                "API_CRYPTO_ADDR": "0.0.0.0",
+                "API_PAYIN_ADDR": "0.0.0.0",
+                "API_CDNIN_ADDR": "0.0.0.0",
+                "API_SESSION_ADDR": "0.0.0.0",
+                "API_CHAT_ADDR": "0.0.0.0",
+                "API_CORE_PORT": "43000",
+                "API_STREAM_PORT": "43010",
+                "API_MDBIN_PORT": "43020",
+                "API_CRYPTO_PORT": "43030",
+                "API_CDNIN_PORT": "43040",
+                "API_SESSION_PORT": "43050",
+                "API_CHAT_PORT": "43060",
+                "API_PAYIN_PORT": "43070",
+                "API_MDB_PORT": "43080",
+                "API_CDN_PORT": "43090",
+                "API_MDBUI_PORT": "43100",
+                "LOG_LEVEL": "INFO,WARN,ERR,DBG",
+                "INVITE_ONLY_MODE": "true",
+                "NODE_ENV": "development",
+                "API_META_NAME": "Core",
+                "API_META_VERSION": "v1",
+                "API_META_EPOCH": "1722816000000",
+                "API_META_VERSION_INDICATOR": "beta",
+                "API_PLAYWRIGHT_MODE": "false",
+                "API_HCAPTCHA_SECRET": "0x0000000000000000000000000000000000000000",
+                "API_ENTRA_TENANT_ID": "00000000-0000-0000-0000-000000000000",
+                "API_ENTRA_CLIENT_ID": "00000000-0000-0000-0000-000000000000",
+                "API_ENTRA_CLIENT_SECRET": "REPLACE_WITH_SECRET",
+                "API_MAIL_SENDER_SECURITY": "no-reply.security.dev@pubsubglobalinc.com",
+                "API_MAIL_SENDER_NOTIFICATIONS": "no-reply.notifications.dev@pubsubglobalinc.com",
+                "ORG_NAME": "PubSub Global Inc.",
+                "ORG_SECURITY_TEAM_NAME": "Security Team"
+            },
+            "console": "integratedTerminal",
+            "internalConsoleOptions": "neverOpen"
+        },
+
+        // CDNIN Configuration
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "5. CdnIn",
+            "program": "${workspaceFolder}/api/cdnin/main.js",
+            "cwd": "${workspaceFolder}/api/cdnin",
+            "env": {
+                "API_MS_SECURE_KEY": "REPLACE",
+                "API_TRUSTED_INTERNAL_CIDRS": "",
+                "API_PROTO": "http",
+                "API_CDNIN_ADDR": "0.0.0.0",
+                "API_CDN_ADDR": "0.0.0.0",
+                "API_CDNIN_PORT": "43040",
+                "API_CDN_PORT": "43090",
+                "LOG_LEVEL": "INFO,WARN,ERR,DBG",
+                "NODE_ENV": "development",
+                "API_META_NAME": "CdnIn",
+                "API_META_VERSION": "v1",
+                "API_META_EPOCH": "1722816000000"
+            },
+            "console": "integratedTerminal",
+            "internalConsoleOptions": "neverOpen"
+        },
+
+        // CRYPTO CONFIGURATION
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "6. Crypto",
+            "program": "${workspaceFolder}/api/crypto/main.js",
+            "cwd": "${workspaceFolder}/api/crypto",
+            "env": {
+                "API_MS_SECURE_KEY": "REPLACE",
+                "API_TRUSTED_INTERNAL_CIDRS": "",
+                "API_PROTO": "http",
+                "API_CRYPTO_ADDR": "0.0.0.0",
+                "API_CRYPTO_PORT": "43030",
+                "LOG_LEVEL": "INFO,WARN,ERR,DBG",
+                "NODE_ENV": "development",
+                "API_META_NAME": "Crypto",
+                "API_META_VERSION": "v1",
+                "API_META_EPOCH": "1722816000000",
+                "API_DATA_SALT": "REPLACE",
+                "API_JWT_SECRET": "REPLACE",
+                "API_SALT_ROUNDS": "1",
+                "API_CRYPTO_BODY_LIMIT": "5mb",
+                "API_CRYPTO_MAX_ARRAY_ITEMS": "100",
+                "API_CRYPTO_MAX_ITEM_CHARS": "4096",
+                "API_CRYPTO_BCRYPT_MAX_ARRAY_ITEMS": "4",
+                "API_CRYPTO_BCRYPT_MAX_ITEM_CHARS": "256",
+                "API_CRYPTO_ACCESS_KEYS_MAX_AMOUNT": "100"
+            },
+            "console": "integratedTerminal",
+            "internalConsoleOptions": "neverOpen"
+        },
+
+        // SESSION CONFIGURATION
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "7. Session",
+            "program": "${workspaceFolder}/api/session/main.js",
+            "cwd": "${workspaceFolder}/api/session",
+            "env": {
+                "API_MS_SECURE_KEY": "REPLACE",
+                "API_TRUSTED_INTERNAL_CIDRS": "",
+                "API_PROTO": "http",
+
+                "API_STREAM_ADDR": "0.0.0.0",
+                "API_MDBIN_ADDR": "0.0.0.0",
+                "API_CRYPTO_ADDR": "0.0.0.0",
+                "API_CDNIN_ADDR": "0.0.0.0",
+                "API_SESSION_ADDR": "0.0.0.0",
+                "API_CHAT_ADDR": "0.0.0.0",
+                "API_PAYIN_ADDR": "0.0.0.0",
+                
+                "API_STREAM_PORT": "43010",
+                "API_MDBIN_PORT": "43020",
+                "API_CRYPTO_PORT": "43030",
+                "API_CDNIN_PORT": "43040",
+                "API_SESSION_PORT": "43050",
+                "API_CHAT_PORT": "43060",
+                "API_PAYIN_PORT": "43070",
+
+                "LOG_LEVEL": "INFO,WARN,ERR,DBG",
+                "NODE_ENV": "development",
+                "API_META_NAME": "Session",
+                "API_META_VERSION": "v1",
+                "API_META_EPOCH": "1722816000000",
+
+                "NCMEC_COMPANY_CONTACT_EMAIL": "<contact_email-replace_in_production>",
+                "NCMEC_BASE": "https://exttest.cybertip.org/ispws",
+                "NCMEC_USER": "REPLACE",
+                "NCMEC_PASS": "REPLACE"
+            },
+            "console": "integratedTerminal",
+            "internalConsoleOptions": "neverOpen"
+        },
+
+        // CHAT CONFIGURATION
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "8. Chat",
+            "program": "${workspaceFolder}/api/chat/main.js",
+            "cwd": "${workspaceFolder}/api/chat",
+            "env": {
+                "API_MS_SECURE_KEY": "REPLACE",
+                "API_TRUSTED_INTERNAL_CIDRS": "",
+                "NODE_ENV": "development",
+                "API_PROTO": "http",
+                "API_CHAT_ADDR": "0.0.0.0",
+                "API_CRYPTO_ADDR": "0.0.0.0",
+                "API_SESSION_ADDR": "0.0.0.0",
+                "API_CRYPTO_PORT": "43030",
+                "API_SESSION_PORT": "43050",
+                "API_CHAT_PORT": "43060",
+                "LOG_LEVEL": "INFO,WARN,ERR,DBG",
+                "API_META_NAME": "Chat",
+                "API_META_VERSION": "v1",
+                "API_META_EPOCH": "1722816000000",
+            },
+            "console": "integratedTerminal",
+            "internalConsoleOptions": "neverOpen"
+        },
+
+        // STREAM CONFIGURATION
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "9. Stream",
+            "program": "${workspaceFolder}/api/stream/main.js",
+            "cwd": "${workspaceFolder}/api/stream",
+            "env": {
+                "API_MS_SECURE_KEY": "REPLACE",
+                "API_TRUSTED_INTERNAL_CIDRS": "",
+                "API_PROTO": "http",
+                "API_STREAM_ADDR": "0.0.0.0",
+                "API_MDBIN_ADDR": "0.0.0.0",
+                "API_SESSION_ADDR": "0.0.0.0",
+                "API_CRYPTO_ADDR": "0.0.0.0",
+                "API_STREAM_PORT": "43010",
+                "API_MDBIN_PORT": "43020",
+                "API_CRYPTO_PORT": "43030",
+                "API_SESSION_PORT": "43050",
+                "LOG_LEVEL": "INFO,WARN,ERR,DBG",
+                "NODE_ENV": "development",
+                "API_META_NAME": "Stream",
+                "API_META_VERSION": "v1",
+                "API_META_EPOCH": "1722816000000",
+
+                "SFU_ANNOUNCED_IP": "10.0.0.165",
+                "SFU_RTC_MIN": "45000",
+                "SFU_RTC_MAX": "45100"
+            },
+            "console": "integratedTerminal",
+            "internalConsoleOptions": "neverOpen"
+        },
+        
+        // PAY CONFIGURATION
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "10. PayIn",
+            "program": "${workspaceFolder}/api/payin/main.js",
+            "cwd": "${workspaceFolder}/api/payin",
+            "env": {
+                "API_MS_SECURE_KEY": "REPLACE",
+                "API_TRUSTED_INTERNAL_CIDRS": "",
+                "API_STRIPE_SECRET_KEY": "sk_test_*",
+                "API_STRIPE_WEBHOOK_SECRET": "wh_test_*",
+                "API_STRIPE_WEBHOOK_ENDPOINT_RNDM_STR": "REPLACE",
+                "API_STRIPE_REDIRECT_URL": "https://10.0.0.165", // reverse proxy address
+                "API_STRIPE_PRICE_ID_ORB_BUNDLE_F": "REPLACE",
+                "API_STRIPE_PRICE_ID_ORB_BUNDLE_R": "REPLACE",
+                "API_STRIPE_PRICE_ID_ORB_BUNDLE_E1": "REPLACE",
+                "API_STRIPE_PRICE_ID_ORB_BUNDLE_E2": "REPLACE",
+                "API_STRIPE_PRICE_ID_ORB_BUNDLE_D": "REPLACE",
+                "API_STRIPE_PRICE_ID_ORB_BUNDLE_O": "REPLACE",
+                "API_STRIPE_PRICE_ID_ORB_BUNDLE_M": "REPLACE",
+                "API_STRIPE_PRICE_ID_TIER_1_SUBS": "REPLACE",
+                "API_STRIPE_PRICE_ID_TIER_1_GIFT": "REPLACE",
+                "API_STRIPE_PRICE_ID_TIER_2_SUBS": "REPLACE",
+                "API_STRIPE_PRICE_ID_TIER_2_GIFT": "REPLACE",
+                "API_STRIPE_PRICE_ID_TIER_3_SUBS": "REPLACE",
+                "API_STRIPE_PRICE_ID_TIER_3_GIFT": "REPLACE",
+                "API_STRIPE_PRICE_ID_TIER_4_SUBS": "REPLACE",
+                "API_STRIPE_PRICE_ID_TIER_4_GIFT": "REPLACE",
+                "API_STRIPE_PRICE_ID_TIER_5_SUBS": "REPLACE",
+                "API_STRIPE_PRICE_ID_TIER_5_GIFT": "REPLACE",
+                "API_STRIPE_PRICE_ID_TIER_6_SUBS": "REPLACE",
+                "API_STRIPE_PRICE_ID_TIER_6_GIFT": "REPLACE",
+                "API_PROTO": "http",
+                "API_PAYIN_ADDR": "0.0.0.0",
+                "API_PAYIN_PORT": "43070",
+                "API_MDBIN_ADDR": "0.0.0.0",
+                "API_MDBIN_PORT": "43020",
+                "API_CRYPTO_ADDR": "0.0.0.0",
+                "API_CRYPTO_PORT": "43030",
+                "API_SESSION_ADDR": "0.0.0.0",
+                "API_SESSION_PORT": "43050",
+                "LOG_LEVEL": "INFO,WARN,ERR,DBG",
+                "NODE_ENV": "development",
+                "API_META_NAME": "PayIn",
+                "API_META_VERSION": "v1",
+                "API_META_EPOCH": "1722816000000"
+            },
+            "console": "integratedTerminal",
+            "internalConsoleOptions": "neverOpen"
+        }
+    ]
+}

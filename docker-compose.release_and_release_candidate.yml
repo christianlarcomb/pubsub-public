@@ -1,0 +1,391 @@
+# Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved.
+# Created by: Christian Larcomb
+# This file is part of PubSub and is licensed under the GNU AGPLv3.
+# See the LICENSE file in the root directory or <https://www.gnu.org/licenses/>.
+#
+# Release / Release-candidate Docker Compose Configuration
+# 
+# This file serves dual purposes:
+# 1. CI/CD Pipeline: Used to build release and release-candidate Docker images (docker compose build)
+# 2. Local Testing: Used to build and run release-like services locally (docker compose up)
+#
+# NOTE: Build contexts (../../api, ../../client, etc.) are relative to THIS file's location.
+# If placed in repo root, contexts should be: ./api, ./client, ./proxy
+# If placed in cicd/utilities/, contexts should be: ../../api, ../../client, ../../proxy
+# Docker Compose automatically resolves context paths relative to the compose file's directory.
+
+## PORT TABLE ##
+# Service | Port
+# ------------------------
+# -- Internal
+# CORE    | 43000
+# STREAM  | 43010
+# MDBIN   | 43020
+# CRYPTO  | 43030
+# CDNIN   | 43040
+# SESSION | 43050
+# CHAT    | 43060
+# PAYIN   | 43070
+# -- External Services
+# MDB     | 43080
+# CDN     | 43090
+
+name: pubsub-release-family
+
+services:
+
+  # Reverse Character
+  proxy:
+    container_name: proxy
+    image: "proxy:${BUILD_IMAGE_TAG:-latest}"
+    build:
+      context:    ./proxy
+      dockerfile: Dockerfile.release_and_release_candidate
+    env_file:
+      - ./proxy/.env
+    environment:
+      - API_CLIENT_ADDR=client
+      - API_CLIENT_PORT=80
+      - API_CORE_ADDR=core
+      - API_CORE_PORT=43000
+      - API_STREAM_ADDR=stream
+      - API_STREAM_PORT=43010
+      - API_SESSION_ADDR=session
+      - API_SESSION_PORT=43050
+      - API_CHAT_ADDR=chat
+      - API_CHAT_PORT=43060
+      - API_CDN_ADDR=cdn
+      - API_CDN_PORT=43090
+      # PayIn Exposed Endpoint (for Stripe webhook)
+      - API_PAYIN_ADDR=payin
+      - API_PAYIN_PORT=43070
+      # Browser-facing HTTPS edge on shared port 443.
+      # The same strict hybrid template also exposes direct private/VPN high ports.
+      - PUBLIC_APP_HOST=${ENV_APP_PUBLIC_HOST:-pubsubapp.com}
+    ports:
+      # Shared HTTPS edge for UI + HTTP/WebSocket APIs.
+      - "443:443"
+    volumes:
+      - ./proxy/certs/cert.pem:/etc/ssl/certs/cert.pem:ro
+      - ./proxy/certs/key.pem:/etc/ssl/certs/key.pem:ro
+    depends_on:
+      # Front-end dependencies
+      client:
+        condition: service_healthy
+      # Back-end dependencies
+      mdbin:
+        condition: service_healthy
+      crypto:
+        condition: service_healthy
+      session:
+        condition: service_healthy
+      payin:
+        condition: service_healthy
+      stream:
+        condition: service_healthy
+      core:
+        condition: service_healthy
+    networks:
+      - client
+      - backend
+
+# --- cli ---
+
+  # React Application
+  client:
+    container_name: client
+    image: "client:${BUILD_IMAGE_TAG:-latest}"
+    build:
+      context:    .
+      dockerfile: client/Dockerfile.prod
+    env_file:
+      - ./client/.env
+    networks:
+      - client
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f http://localhost:80 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+# --- api ---
+
+  # API | Central Processing Service
+  core:
+    container_name: core
+    image: "core:${BUILD_IMAGE_TAG:-latest}"
+    build:
+      context:    ./api
+      dockerfile: core/Dockerfile.prod
+    env_file:
+      - ./api/core/.env
+    environment:
+      - API_CORE_ADDR=core
+      - API_MDBIN_ADDR=mdbin
+      - API_CRYPTO_ADDR=crypto
+      - API_PAYIN_ADDR=payin
+      - API_CDNIN_ADDR=cdnin
+      - API_SESSION_ADDR=session
+      - API_CHAT_ADDR=chat
+      - API_STREAM_ADDR=stream
+    depends_on:
+      mdbin:
+        condition: service_healthy
+      crypto:
+        condition: service_healthy
+      session:
+        condition: service_healthy
+      payin:
+        condition: service_healthy
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f http://core:43000/api/v1/core/healthcheck/all || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # API | Cryptographic Service
+  crypto:
+    container_name: crypto
+    image: "crypto:${BUILD_IMAGE_TAG:-latest}"
+    build:
+      context:    ./api
+      dockerfile: crypto/Dockerfile.prod
+    env_file:
+      - ./api/crypto/.env
+    environment:
+      - API_CRYPTO_ADDR=crypto
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: ${API_MS_SECURE_KEY:-REPLACE}' http://crypto:43030/api/v1/crypto/healthcheck || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # API | Session Management Service
+  session:
+    container_name: session
+    image: "session:${BUILD_IMAGE_TAG:-latest}"
+    build:
+      context:    ./api
+      dockerfile: session/Dockerfile.prod
+    env_file:
+      - ./api/session/.env
+    environment:
+      - API_MDBIN_ADDR=mdbin
+      - API_SESSION_ADDR=session
+      - API_CRYPTO_ADDR=crypto
+    depends_on:
+      mdbin:
+        condition: service_healthy
+      crypto:
+        condition: service_healthy
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: ${API_MS_SECURE_KEY:-REPLACE}' http://session:43050/api/v1/session/healthcheck/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # API | Stream Service
+  stream:
+    container_name: stream
+    image: "stream:${BUILD_IMAGE_TAG:-latest}"
+    build:
+      context:    ./api
+      dockerfile: stream/Dockerfile.prod
+    env_file:
+      - ./api/stream/.env
+    environment:
+      - API_STREAM_ADDR=stream
+      - API_CRYPTO_ADDR=crypto
+      - API_SESSION_ADDR=session
+      - SFU_RTC_MIN=45000
+      - SFU_RTC_MAX=45100
+    # HTTP/WebSocket traffic stays behind the proxy on 443 or the direct private proxy ports.
+    # WebRTC media remains direct to the stream node via UDP port range.
+    ports:
+      - "45000-45100:45000-45100/udp"
+    depends_on:
+      session:
+        condition: service_healthy
+      crypto:
+        condition: service_healthy
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: ${API_MS_SECURE_KEY:-REPLACE}' http://stream:43010/api/v1/stream/healthcheck/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # API | Chat Service
+  chat:
+    container_name: chat
+    image: "chat:${BUILD_IMAGE_TAG:-latest}"
+    build:
+      context:    ./api
+      dockerfile: chat/Dockerfile.prod
+    env_file:
+      - ./api/chat/.env
+    environment:
+      - API_CHAT_ADDR=chat
+      - API_SESSION_ADDR=session
+      - API_CRYPTO_ADDR=crypto
+    depends_on:
+      session:
+        condition: service_healthy
+      crypto:
+        condition: service_healthy
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: ${API_MS_SECURE_KEY:-REPLACE}' http://chat:43060/api/v1/chat/healthcheck/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # API | Transactionary Service
+  payin:
+    container_name: payin
+    image: "payin:${BUILD_IMAGE_TAG:-latest}"
+    build:
+      context:    ./api
+      dockerfile: payin/Dockerfile.prod
+    env_file:
+      - ./api/payin/.env
+    environment:
+      - API_MDBIN_ADDR=mdbin
+      - API_CRYPTO_ADDR=crypto
+      - API_SESSION_ADDR=session
+      - API_PAYIN_ADDR=payin
+    depends_on:
+      crypto:
+        condition: service_healthy
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: ${API_MS_SECURE_KEY:-REPLACE}' http://payin:43070/api/v1/payin/healthcheck/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # API | MDB Interface
+  mdbin:
+    container_name: mdbin
+    image: "mdbin:${BUILD_IMAGE_TAG:-latest}"
+    build:
+      context:    ./api
+      dockerfile: mdbin/Dockerfile.prod
+    env_file:
+      - ./api/mdbin/.env
+    environment:
+      - API_MDBIN_ADDR=mdbin
+      - API_CRYPTO_ADDR=crypto
+      - API_MDB_ADDR=mdb
+    depends_on:
+      mdb:
+        condition: service_healthy
+      crypto:
+        condition: service_healthy
+    networks:
+      - backend
+      - interface
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: ${API_MS_SECURE_KEY:-REPLACE}' http://mdbin:43020/api/v1/mdbin/healthcheck || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # API | Content Delivery Network Interface
+  cdnin:
+    container_name: cdnin
+    image: "cdnin:${BUILD_IMAGE_TAG:-latest}"
+    build:
+      context:    ./api
+      dockerfile: cdnin/Dockerfile.prod
+    env_file:
+      - ./api/cdnin/.env
+    environment:
+      - API_CDNIN_ADDR=cdnin
+      - API_CDN_ADDR=cdn
+      - API_CRYPTO_ADDR=crypto
+    depends_on:
+      cdn:
+        condition: service_healthy
+      crypto:
+        condition: service_healthy
+    networks:
+      - backend
+      - interface
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: ${API_MS_SECURE_KEY:-REPLACE}' http://cdnin:43040/api/v1/cdnin/healthcheck/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # --- Semi-External Services ---
+
+  # API | MongoDB (MDB)
+  mdb:
+    container_name: mdb
+    image: "mdb:${BUILD_IMAGE_TAG:-latest}"
+    build:
+      context:    ./api
+      dockerfile: mdb/Dockerfile.prod
+    env_file:
+      - ./api/mdb/.env
+    volumes:
+      - pubsub-mdb-data:/home/mongodb
+    networks:
+      - interface
+    healthcheck:
+      test: ["CMD", "sh", "-c", "mongosh --quiet --eval 'db.adminCommand(\"ping\")' mongodb://localhost:43080 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # API | Content Delivery Network Interface
+  cdn:
+    container_name: cdn
+    image: "cdn:${BUILD_IMAGE_TAG:-latest}"
+    build:
+      context:    ./api
+      dockerfile: cdn/Dockerfile.prod
+    env_file:
+      - ./api/cdn/.env
+    environment:
+      - API_CDN_ADDR=cdn
+    networks:
+      - interface
+      - backend
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: ${API_MS_SECURE_KEY:-REPLACE}' http://cdn:43090/api/v1/cdn/healthcheck/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  pubsub-mdb-data:
+
+networks:
+  client:
+    driver: "bridge"
+  backend:
+    driver: "bridge"
+  interface:
+    driver: "bridge"

@@ -1,0 +1,32 @@
+{
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "name": "api.pubsub.cdnin",
+  "version": "260204",
+  "author": "Christian C. Larcomb",
+  "description": "Micro-service responsible for uploading and handling static served content.",
+  "scripts": {
+    "start": "node main.js",
+    "build": "webpack --config webpack.config.js",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "axios": "1.15.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.17.3",
+    "express-fileupload": "^1.4.0",
+    "sharp": "^0.34.5"
+  },
+  "devDependencies": {
+    "@babel/preset-env": "^7.25.0",
+    "babel-loader": "^9.2.1",
+    "css-loader": "^7.1.2",
+    "eslint": "^9.18.0",
+    "file-loader": "^6.2.0",
+    "style-loader": "^4.0.0",
+    "webpack": "^5.97.1",
+    "webpack-cli": "^5.1.4",
+    "webpack-obfuscator": "^3.5.1"
+  }
+}
