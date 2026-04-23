@@ -1,0 +1,26 @@
+# configs
+.vscode/**
+!.vscode/launch.json.template
+
+# populated env files
+**/.env
+**/.env.*
+**/config.toml
+
+# ignore files
+.cursorignore
+.gitignore
+
+# tokens/certificates
+**/*.key
+**/*.keyfile
+**/*.pem
+**/*.csr
+**/*.crt
+**/*.ext
+**/*.srl
+**/*.p12
+**/*.p8
+
+# stop touching node_modules
+**/node_modules

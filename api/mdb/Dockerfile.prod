@@ -1,0 +1,43 @@
+# Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved.
+# Created by: Christian Larcomb
+# This file is part of PubSub and is licensed under the GNU AGPLv3.
+# See the LICENSE file in the root directory or <https://www.gnu.org/licenses/>.
+
+# Note: Base image is pinned by digest; avoid constant `--platform` for better portability/linting.
+
+# MongoDB container with runtime encryption (no Node.js!)
+FROM mongo:8.2.2-noble@sha256:c5c7a4f391bfd632f73a7802a200c0c01ba5fb372c01ee2993bc02927cfa9158 AS mdb
+
+# Set metadata labels
+LABEL copyright="Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved. Licensed under AGPLv3."
+LABEL maintainer="Christian C. Larcomb | christian.c.larcomb@pubsubllc.com"
+LABEL description="Mysteriously Dancing Bananas (MDB): Responsible for all MongoDB document storage."
+LABEL environment="production"
+
+# Ensuring envsubst is available for node init
+USER root
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && \
+    apt-get install -y gettext-base && \
+    rm -rf /var/lib/apt/lists/*
+
+# Asset Copy
+WORKDIR /usr/src/app
+# Database initialization file copy's
+COPY mdb/inits/1_initialize_replica_sets.js  ./inits/1_initialize_replica_sets.js
+COPY mdb/inits/2_create_database_users.js    ./inits/2_create_database_users.js
+COPY mdb/inits/3_create_app_collections.js   ./inits/3_create_app_collections.js
+# Copy init script with inline encryption (reads from .env at runtime)
+COPY mdb/inits/4_create_app_default_documents.js ./inits/4_create_app_default_documents.js
+# Copy pure JavaScript crypto libraries (no Node.js needed)
+COPY mdb/libs/crypto-js.js ./libs/crypto-js.js
+COPY mdb/libs/bcryptjs.js ./libs/bcryptjs.js
+# Authentication files/scripts
+COPY mdb/auth/gen_sec_keyfile.sh ./auth/gen_sec_keyfile.sh
+# Working directory files
+COPY mdb/mongo_init.sh ./
+COPY mdb/LICENSE ./
+# Note: .env file is provided at runtime via docker-compose env_file, not baked into image
+
+# Container Operation
+ENTRYPOINT [ "/usr/src/app/mongo_init.sh" ]

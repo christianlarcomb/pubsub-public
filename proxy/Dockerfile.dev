@@ -1,0 +1,31 @@
+# Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved.
+# Created by: Christian Larcomb
+# This file is part of PubSub and is licensed under the GNU AGPLv3.
+# See the LICENSE file in the root directory or <https://www.gnu.org/licenses/>.
+
+# Note: Base image is pinned by digest; avoid constant `--platform` for better portability/linting.
+FROM nginx:1.29.4-alpine3.23@sha256:f89b7511c1ceb783d4978f4ec64ab5d9dc7cbed484847a76fa55feea09a5f00d AS proxy
+
+# Set metadata labels
+LABEL copyright="Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved. Licensed under AGPLv3."
+LABEL maintainer="Christian C. Larcomb | christian.c.larcomb@pubsubllc.com"
+LABEL description="PROXY: Reverse proxy for PubSub!"
+LABEL environment="development"
+
+# Remove existing HTML
+RUN rm /usr/share/nginx/html/*
+
+# Needed for docker-compose healthchecks (uses curl)
+RUN apk add --no-cache curl
+
+# Add SSL certs
+COPY /certs /etc/ssl/certs
+
+# Server configuration
+COPY nginx.conf.template.hybrid.relaxed /etc/nginx/nginx.conf.template
+
+# Bringing over entrypoint script (mark executable without RUN)
+COPY --chmod=755 entrypoint.sh /entrypoint.sh
+
+# Container operation
+ENTRYPOINT ["/entrypoint.sh"]
