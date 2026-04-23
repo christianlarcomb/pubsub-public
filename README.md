@@ -15,3 +15,8 @@ git clone --branch <tag-name> https://gitlab.com/pubsub-global-inc/pubsub.git
 
 # Example:
 git clone --branch pubsub.release.260220.120000 https://gitlab.com/pubsub-global-inc/pubsub.git
+
+### GitLab UI - Release
+1. Select the "main" branch dropdown
+2. Scroll down until you see all of the currently available source-code snapshots (tags)
+3. Select the latest to get started!
