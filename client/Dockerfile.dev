@@ -1,0 +1,58 @@
+#!/bin/sh
+# Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved.
+# Created by: Christian Larcomb
+# This file is part of PubSub and is licensed under the GNU AGPLv3.
+# See the LICENSE file in the root directory or <https://www.gnu.org/licenses/>.
+
+# Dev/ephemeral build for client: build React app inside the container and serve via nginx.
+
+# Note: Base image is pinned by digest; avoid constant `--platform` for better portability/linting.
+FROM node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5 AS build
+LABEL maintainer="christian.c.larcomb@pubsubllc.com"
+WORKDIR /app
+ENV PATH /app/node_modules/.bin:$PATH
+
+# React environment variables must be set at BUILD TIME (baked into bundle)
+# These values are used by the React build process and embedded in the JavaScript bundle
+# For dev mode: Client runs in browser, uses Docker DNS (proxy) when accessed from containers
+# or host IP when accessed from host browser (configured via docker-compose environment overrides)
+ENV REACT_APP_PLAYWRIGHT_MODE=false
+ENV REACT_APP_CLIENT_MODE=LIVE
+ENV REACT_APP_DATA_MODE=LIVE
+ENV REACT_APP_API_PROTO=https
+ENV REACT_APP_SOCKET_PROTO=wss
+# NOTE: Local docker-compose development should work out-of-the-box from the host browser.
+# NOTE: Change *PRIVATE_HOST to your lan ip if attempting to connect to running docker containers from your browser.
+ENV REACT_APP_PUBLIC_HOST=
+ENV REACT_APP_PRIVATE_HOST=localhost
+# NOTE: Using reverse proxy ports
+ENV REACT_APP_API_CORE_PORT=43001
+ENV REACT_APP_API_STREAM_PORT=43011
+ENV REACT_APP_API_SESSION_PORT=43051
+ENV REACT_APP_API_CHAT_PORT=43061
+ENV REACT_APP_API_CDN_PORT=43091
+
+COPY client/package.json ./
+COPY client/.env ./
+COPY client/index.html ./
+COPY client/vite.config.js ./
+COPY client/public/ ./public/
+COPY client/scripts/ ./scripts/
+COPY client/src/ ./src/
+COPY client/jsdoc.json ./
+
+COPY api/_ps_modules_/CommonHelperFuncs_t.js ./src/_ps_modules_/CommonHelperFuncs_t.js
+
+RUN apk add --no-cache bash curl build-base pkgconf openssl-dev git protobuf rustup
+ENV PATH="/root/.cargo/bin:${PATH}"
+RUN rustup-init -y --default-toolchain stable --target wasm32-unknown-unknown
+RUN cargo install wasm-pack --locked
+RUN cargo install wasm-bindgen-cli --version 0.2.106 --locked
+RUN npm install
+RUN npm run build
+
+FROM nginx:1.29.4-alpine3.23@sha256:f89b7511c1ceb783d4978f4ec64ab5d9dc7cbed484847a76fa55feea09a5f00d AS proxy
+LABEL maintainer="christian.c.larcomb@pubsubllc.com"
+
+COPY --from=build /app/build /usr/share/nginx/html
+COPY client/nginx.conf /etc/nginx/conf.d/default.conf

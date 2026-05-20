@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg width="100%" height="100%" viewBox="0 0 256 256" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xml:space="preserve" xmlns:serif="http://www.serif.com/" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
+    <rect id="Artboard1" x="0" y="0" width="256" height="256" style="fill:none;"/>
+    <g id="Artboard11" serif:id="Artboard1">
+        <path d="M58.25,235.319C23.194,212.475 0,172.925 0,128C0,57.355 57.355,0 128,0C198.645,0 256,57.355 256,128C256,172.925 232.806,212.475 197.75,235.319L197.75,201.762L166.762,201.762L166.762,186.25L197.75,186.25L197.75,93.25C197.75,80.426 187.324,70 174.5,70L143.512,70L143.512,77.738C143.512,86.311 136.573,93.25 128,93.25C119.427,93.25 112.488,86.311 112.488,77.738L112.488,70L81.5,70C68.676,70 58.25,80.426 58.25,93.25L58.25,186.25L89.238,186.25L89.238,201.762L58.25,201.762L58.25,235.319ZM143.512,201.762L112.524,201.762L112.524,186.25L143.512,186.25L143.512,201.762Z"/>
+    </g>
+</svg>

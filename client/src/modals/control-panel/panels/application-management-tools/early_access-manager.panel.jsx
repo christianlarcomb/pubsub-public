@@ -1,0 +1,358 @@
+// Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved.
+// Created by: Christian Larcomb
+// This file is part of PubSub and is licensed under the GNU AGPLv3.
+// See the LICENSE file in the root directory or <https://www.gnu.org/licenses/>.
+
+import React, { useEffect, useState, useContext } from 'react'
+import PropTypes from 'prop-types'
+
+import styled, { ThemeContext } from 'styled-components'
+// Context Menu SVGs
+import CopySVG from '../../../../assets/svgs/copy-alt.svg?react'
+import ShieldSVG from '../../../../assets/svgs/shield-solid.svg?react'
+import Button from '../../../../components/core-components/button.component.jsx'
+
+import { SESSION_SOCKET } from '../../../../state_management/managers/SocketStateManager.js'
+
+// Event Emitter Handlers
+import { emitNotificationEvent } from '../../../../components/event-components/index.jsx'
+import { MOBILE_VIEWPORT_MEDIA_QUERY } from '../../../../constants/viewport.constants.js'
+
+const DataTableWrapper = styled.div`
+  height: 100%;
+  width: 100%;
+  min-height: 0;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+
+  table {
+    width: max-content;
+    min-width: 100%;
+    border-collapse: collapse;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    background: ${props => props.theme.atmosphericBay};
+    z-index: 2;
+  }
+
+  & > table > thead {
+    height: 65px;
+  }
+
+  tr:hover {
+    background-color: ${props => `${props.theme.liteSpaceBay}55`};
+    cursor: pointer;
+  }
+
+  thead > tr:nth-child(1):hover {
+    background-color: transparent;
+    cursor: default;
+  }
+
+  // Increase table legibility
+  th,
+  td {
+    max-width: 220px;
+    overflow: hidden;
+    padding-left: 5px;
+    padding-right: 10px;
+    text-align: left;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+    white-space: nowrap;
+  }
+
+  @media ${MOBILE_VIEWPORT_MEDIA_QUERY} {
+    border-top: 1px solid ${props => props.theme.ashBay};
+    padding-bottom: 12px;
+
+    table {
+      min-width: 680px;
+    }
+
+    tbody tr {
+      height: 38px;
+    }
+
+    th,
+    td {
+      max-width: 170px;
+      padding-bottom: 10px;
+      padding-top: 10px;
+    }
+
+    input[type='checkbox'] {
+      height: 18px;
+      width: 18px;
+    }
+  }
+`
+
+const SelectionPanel = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  & > div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 10px 4px;
+  }
+
+  @media ${MOBILE_VIEWPORT_MEDIA_QUERY} {
+    align-items: flex-start;
+    flex-direction: column;
+    max-width: 100%;
+    min-width: 0;
+
+    & > div {
+      flex-wrap: nowrap;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+  }
+`
+
+const ActionDivider = styled.div`
+  align-self: center;
+  height: 20px;
+  width: 2px;
+  flex: 0 0 2px;
+  border-radius: 99px;
+  background-color: ${props => props.theme.ashBay};
+  margin: 0 7px;
+`
+
+const AmtEarlyAccessManagerRoot = styled.div`
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  width: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  box-sizing: border-box;
+
+  @media ${MOBILE_VIEWPORT_MEDIA_QUERY} {
+    padding-top: 58px;
+    background: rgba(0, 0, 0, 0.2);
+    backdrop-filter: blur(20px) saturate(120%);
+    -webkit-backdrop-filter: blur(20px) saturate(120%);
+  }
+`
+
+const DemoAICData = Array(1000).fill({
+  id: 1467328274256,
+  creator_uuid: 0,
+  dateCreated: '25/06/12',
+  inviteCode: 'KWPFKA-AKFPWL',
+  inviteCodeUsedBy_uuid: 839054564744,
+  dateAICUsed: '25/06/12'
+})
+
+export default
+function AMT_EarlyAccessManager ({ tab = 'aics' }) {
+  const theme = useContext(ThemeContext)
+
+  const [codeHeaderSelect, setCodeHeaderSelect] = useState(false)
+  const [codeSelections, setCodeSelections] = useState([])
+  const [codes, setCodes] = useState([])
+
+  const handleDataFetch = () => {
+    if (process.env.REACT_APP_DATA_MODE === 'LIVE')
+    {
+      SESSION_SOCKET.emit('mod-panel#aics', {}, ({ data }) => {
+        setCodes(data)
+        setCodeSelections(new Array(data?.length).fill(false))
+      })
+    }
+    else 
+    {
+      // set demo data
+      setCodes(DemoAICData)
+      // set selection
+      setCodeSelections(new Array(DemoAICData?.length).fill(false))
+    }
+  }
+
+  // Fetch data on mount
+  useEffect(() => { handleDataFetch() }, [])
+
+  // Monitor 'all' selection
+  useEffect(() => {
+    if (tab === 'aics')
+    {
+      setCodeSelections(prevSet => prevSet.map(_ => codeHeaderSelect))
+    }
+  }, [codeHeaderSelect])
+
+  const determineNumberSelection = () => {
+    if (tab === 'aics')
+      return codeSelections?.reduce((acc, val) => val ? acc += 1 : acc, 0)
+  }
+
+  const RenderAICTableData = () => (<>
+    <thead>
+      <tr>
+        <th><input type='checkbox' checked={codeHeaderSelect} onChange={e => setCodeHeaderSelect(e.target.checked)}/></th>
+        <th>doc id</th>
+        <th>generated by uuid</th>
+        <th>date created</th>
+        <th>invite code</th>
+        <th>consumer uuid</th>
+        <th>date consumed</th>
+      </tr>
+    </thead>
+    <tbody>
+      {codes?.map((data,i) => (
+        <tr
+          key={`table_row=${i}`}
+          style={{ backgroundColor: codeSelections[i] ? `${theme.liteSpaceBay}99` : undefined }}
+        >
+          <td><input type='checkbox' checked={codeSelections[i]} onChange={e => setCodeSelections(selArr => selArr.map((sel,idx) => idx === i ? e.target.checked : sel))}/></td>
+          <td>{data?.id}</td>
+          <td>{data?.creator_uuid}</td>
+          <td>{data?.dateCreated}</td>
+          <td
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}
+            onClick={async _ => {
+              // modern browsers (https, user gesture)
+              await navigator.clipboard.writeText(data?.inviteCode)
+              emitNotificationEvent('Copied!', 'Copied invite code to clipboard.', <CopySVG/>, theme._p_green)
+            }}
+          >
+            <CopySVG style={{ height: 12, width: 12, fill: theme.textino }}/>
+            {data?.inviteCode}
+          </td>
+          <td>{data?.inviteCodeUsedBy_uuid}</td>
+          <td>{data?.dateAICUsed}</td>
+        </tr>
+      ))}
+    </tbody>
+  </>)
+
+  return (
+    <AmtEarlyAccessManagerRoot>
+      <section style={{
+        display: 'grid',
+        width: '100%',
+        height: '100%',
+        minWidth: 0,
+        minHeight: 0,
+        gridTemplateRows: 'auto auto 2px minmax(0,1fr)',
+        overflow: 'hidden',
+        position: 'relative'
+      }}>
+        <div style={{ margin: '8px 10px', fontSize: 14, opacity: 0.5 }}>
+          Selection(s): {determineNumberSelection()}
+        </div>
+
+        <SelectionPanel>
+          <div>
+            <Button
+              text={'Select All'}
+              height={'40px'}
+              width={'85px'}
+              borderRadius={'10px'}
+              backgroundColor={theme.atmosphericBay}
+              borderColor={theme.atmosphericBay}
+              onClick={_ => tab === 'aics' ? setCodeSelections(prev => prev.map(_ => true)) || setCodeHeaderSelect(true) : undefined}
+            />
+            <Button
+              text={'Unselect All'}
+              height={'40px'}
+              width={'85px'}
+              borderRadius={'10px'}
+              backgroundColor={theme.atmosphericBay}
+              borderColor={theme.atmosphericBay}
+              onClick={_ => tab === 'aics' ? setCodeSelections(prev => prev.map(_ => false)) || setCodeHeaderSelect(false) : undefined}
+            />
+
+            <ActionDivider theme={theme}/>
+          
+            <Button
+              text={'Generate AIC'}
+              height={'40px'}
+              width={'85px'}
+              borderRadius={'10px'}
+              backgroundColor={theme.atmosphericBay}
+              borderColor={theme.atmosphericBay}
+              color={theme._p_orange}
+              tooltipContents={
+                <div>
+                  <div>Event</div>
+                  <ul>
+                    <li>Additional application invite codes are needed for early application access.</li>
+                  </ul>
+                  <div>Action</div>
+                  <ul>
+                    <li>Generates an application invite code (aic).</li>
+                  </ul>
+                </div>
+              }
+              onClick={() => {
+                const REQ_BODY = { action: 'generate' }
+                SESSION_SOCKET.emit('mod-panel-action#aic', REQ_BODY, ({ success }) => {
+                  if (success)
+                  {
+                    emitNotificationEvent('Success!', 'Invite codes successfully generated.', <ShieldSVG/>, theme._p_green)
+                    handleDataFetch()
+                  }
+                  else
+                  { emitNotificationEvent('Error', 'Failed to generate invite code(s).', <ShieldSVG/>, theme._p_red) }
+                })
+              }}
+            />
+
+            <ActionDivider theme={theme}/>
+
+            <Button
+              text={'Refresh'}
+              height={'40px'}
+              width={'85px'}
+              borderRadius={'10px'}
+              backgroundColor={theme.atmosphericBay}
+              borderColor={theme.atmosphericBay}
+              color={theme._p_textino}
+              onClick={() => { handleDataFetch() }}
+            />
+          </div>
+
+          <div>
+            {/* More stuff to come in the future (search maybe, filters, etc.) */}
+          </div>
+        </SelectionPanel>
+
+        <div style={{ height: '100%', width: '100%', backgroundColor: `${theme.liteSpaceBay}55` }}/>
+
+        <DataTableWrapper theme={theme}>
+          <table border="0" style={{ fontSize: 12 }}>
+            {(() => {
+              switch (tab) {
+              case 'aics': return RenderAICTableData()
+              }
+            })()}
+          </table>
+        </DataTableWrapper>
+      </section>
+    </AmtEarlyAccessManagerRoot>
+  )
+}
+
+AMT_EarlyAccessManager.displayName = 'AMT | Early-Access Manager Panel'
+AMT_EarlyAccessManager.propTypes = {
+  tab: PropTypes.string
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px"
+	 viewBox="0 0 512 512" style="enable-background:new 0 0 512 512;" xml:space="preserve">
+<path d="M426.7,384H85.3v-28.9c-0.1-28.3,18.4-53.2,45.5-61.2c47.6-11.8,82.6-52.5,87.2-101.4H85.3v-20.8
+	c0.1-26.3,16.2-49.9,40.7-59.6c39.5-16,63.8-36,78.6-95.5l4-16.2h16.7c199,0,201.3,179.5,201.3,181.3V384z M469.3,512H42.7v-21.3
+	c0-35.3,28.7-64,64-64h298.7c35.3,0,64,28.7,64,64V512z"/>
+</svg>

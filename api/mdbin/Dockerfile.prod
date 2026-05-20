@@ -1,0 +1,73 @@
+# Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved.
+# Created by: Christian Larcomb
+# This file is part of PubSub and is licensed under the GNU AGPLv3.
+# See the LICENSE file in the root directory or <https://www.gnu.org/licenses/>.
+
+# Note: Base image is pinned by digest; avoid constant `--platform` for better portability/linting.
+# Build context should be: api/ (parent directory)
+
+# Stage 1: Build webpack bundle
+FROM node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5 AS builder
+WORKDIR /usr/src/app
+# Copy _ps_modules_ (shared modules) - webpack resolves ../_ps_modules_/node_modules
+# Copy to parent of WORKDIR so path.resolve(__dirname, "../_ps_modules_/node_modules") works
+COPY _ps_modules_ ../_ps_modules_
+
+# Copy service package files
+COPY mdbin/package.json ./
+
+# Install all dependencies (including devDependencies needed for webpack build)
+# These are needed for the build but not for runtime
+RUN npm install --verbose
+
+# Copy service source files
+COPY mdbin/MdbIn_Periodics_t.js ./
+COPY mdbin/MessageIngressStream_t.js ./
+COPY mdbin/MessagePersistenceWorker_t.js ./
+COPY mdbin/global.middleware.js ./
+COPY mdbin/main.js ./
+COPY mdbin/middleware.js ./
+COPY mdbin/webpack.config.js ./
+# Copy models directory (required by middleware.js imports)
+COPY mdbin/models/ ./models/
+
+# Copy ps_modules symlinks as actual files (services import from ./ps_modules/)
+RUN mkdir -p ps_modules && \
+    cp ../_ps_modules_/LogMessage_t.js ps_modules/ && \
+    cp ../_ps_modules_/PeriodicsScheduler_t.js ps_modules/
+
+# Build webpack bundle
+RUN npm run build
+
+# Prune devDependencies after build (keep runtime image minimal)
+RUN npm prune --omit=dev
+
+# Stage 2: Runtime (minimal production image)
+FROM node:24.12.0-alpine3.23@sha256:1f8f40646a8673e6e355a605a267813e034498e9ea8dc4e014dedf165a3033a5 AS mdbin
+
+# Set metadata labels
+LABEL copyright="Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved. Licensed under AGPLv3."
+LABEL maintainer="Christian C. Larcomb | christian.c.larcomb@pubsubllc.com"
+LABEL description="MDB Interface"
+LABEL environment="production"
+
+# Defining the working directory
+WORKDIR /usr/src/app
+# Needed for docker-compose healthchecks (uses curl)
+RUN apk add --no-cache curl
+
+# Copy over the license and (webpack) built application bundle
+COPY mdbin/LICENSE ./
+COPY --from=builder /usr/src/app/package.json ./package.json
+COPY --from=builder /usr/src/app/dist/. ./
+
+# Copy models directory (required at runtime)
+COPY --from=builder /usr/src/app/models ./models
+
+# Copy pruned node_modules from builder stage (production dependencies only, devDependencies already pruned)
+# All node_modules are externalized from webpack bundle (native modules can't be bundled)
+# Note: Native modules must be built for Linux (target platform) - CI builds on Linux
+COPY --from=builder /usr/src/app/node_modules ./node_modules
+
+# Container Operation
+ENTRYPOINT ["node", "bundle.cjs"]

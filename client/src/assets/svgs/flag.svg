@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px"
+	 viewBox="0 0 512 512" style="enable-background:new 0 0 512 512;" xml:space="preserve">
+<path d="M21.3,512C9.6,512,0,502.5,0,490.7V85.3C0,38.3,38.3,0,85.3,0h384c34.1-1.2,55.6,41.8,34.1,68.3L434.3,160l69.1,91.7
+	c21.5,26.6,0.1,69.5-34.1,68.3H42.7v170.7C42.7,502.5,33.1,512,21.3,512z"/>
+</svg>

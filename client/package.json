@@ -1,0 +1,87 @@
+{
+  "name": "pubsub",
+  "version": "260204",
+  "private": true,
+  "type": "module",
+  "author": "Christian C. Larcomb",
+  "license": "AGPL-3.0-only",
+  "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@hcaptcha/react-hcaptcha": "^1.4.4",
+    "@mui/icons-material": "^5.10.6",
+    "@mui/material": "^5.10.6",
+    "@testing-library/react": "^11.2.7",
+    "@use-gesture/react": "^10.3.1",
+    "axios": "^1.16.0",
+    "dotenv": "^16.4.5",
+    "emoji-picker-react": "^4.4.6",
+    "event-emitter": "^0.3.5",
+    "long": "^5.2.3",
+    "mediasoup-client": "^3.15.3",
+    "moment": "^2.29.4",
+    "prop-types": "^15.8.1",
+    "qrcode.react": "^4.2.0",
+    "react": "^18.1.0",
+    "react-color": "^2.19.3",
+    "react-dom": "^18.1.0",
+    "react-dropzone": "^14.2.3",
+    "react-foco": "^1.3.1",
+    "react-markdown": "^10.1.0",
+    "react-popper": "^2.3.0",
+    "react-portal": "^4.2.2",
+    "react-redux": "^7.2.5",
+    "react-router-dom": "^6.11.1",
+    "react-syntax-highlighter": "^15.6.6",
+    "react-virtualized": "^9.22.5",
+    "reactjs-popup": "^2.0.5",
+    "remark-gfm": "^4.0.1",
+    "simple-peer": "^9.11.0",
+    "socket.io-client": "^4.4.0",
+    "styled-components": "^5.3.1",
+    "three": "^0.182.0",
+    "web-vitals": "^1.1.2"
+  },
+  "_main_disabled": "electron public/electron.cjs",
+  "scripts": {
+    "prestart": "npm run build:signal-wasm",
+    "start": "vite",
+    "build:signal-wasm": "sh ./scripts/build-signal-wasm.sh",
+    "prebuild": "npm run build:signal-wasm",
+    "build": "vite build",
+    "test": "echo 'No tests defined yet!'",
+    "lint": "eslint .",
+    "preview": "vite preview",
+    "doc": "jsdoc -c jsdoc.json",
+    "gensslcerts": "sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 -keyout $(pwd)/certs/key.pem -out $(pwd)/certs/cert.pem",
+    "dev": "vite",
+    "_electron_disabled": "electron ./public/electron.cjs"
+  },
+  "browserslist": {
+    "production": [
+      ">0.2%",
+      "not dead",
+      "not op_mini all"
+    ],
+    "development": [
+      "last 1 chrome version",
+      "last 1 firefox version",
+      "last 1 safari version"
+    ]
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.1.0",
+    "electron": "^41.1.0",
+    "electron-is-dev": "^3.0.1",
+    "eslint": "^9.18.0",
+    "eslint-plugin-react": "^7.37.4",
+    "path": "^0.12.7",
+    "vite": "^7.1.12",
+    "vite-plugin-svgr": "^5.0.0"
+  },
+  "overrides": {
+    "nth-check": ">=2.0.1",
+    "postcss": ">=8.4.31",
+    "webpack-dev-server": "^4.15.1"
+  }
+}

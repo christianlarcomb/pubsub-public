@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <!--
+      Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved.
+      Created by: Christian Larcomb
+      This file is part of PubSub and is licensed under the GNU AGPLv3.
+      See the LICENSE file in the root directory or <https://www.gnu.org/licenses/>.
+    -->
+    <meta charset="utf-8" />
+
+    <!-- Meta Data -->
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <meta
+      name="description"
+      content="pubsub — stream &amp; chat — for the world. The streaming and communications platform for real human connection."
+    />
+    <meta
+      name="keywords"
+      content="pubsub, streaming, live streaming, equitable streaming, open source, communications, creator platform, video platform, podcasting, chat, community, creator tools, viewer experience, monetization, transparency, fairness, equitable, safety, moderation, social media, short-form, real-time, connection, digital economy"
+    />
+    <meta name="author" content="pubsub" />
+    <meta
+      name="robots"
+      content="index, follow, noarchive, max-snippet:120, max-image-preview:large, max-video-preview:0"
+    />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:description" content="PubSub: Let&apos;s stream." />
+    <meta name="twitter:title" content="PubSub" />
+    <meta name="twitter:image" content="https://pubsubapp.com/web-app-manifest-512x512.png" />
+
+    <!-- OG Meta -->
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="PubSub" />
+    <meta property="og:site_name" content="PubSub" />
+    <meta property="og:description" content="pubsub — stream &amp; chat — for the world." />
+    <meta property="og:url" content="https://pubsubapp.com" />
+    <meta property="og:image" content="https://pubsubapp.com/web-app-manifest-512x512.png" />
+    <meta property="og:image:alt" content="pubsub logo" />
+
+    <!-- Colors -->
+    <meta name="ms-application-TileColor" content="#000000" />
+    <meta name="theme-color" content="#000000" />
+
+    <!-- Icons -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/manifest.json" />
+
+    <meta name="PubSub" content="PubSub: Let&apos;s stream." />
+    <meta name="App_Version" content="%REACT_APP_VERSION%" />
+
+    <title>PubSub: Let&apos;s stream.</title>
+
+    <script src="https://js.hcaptcha.com/1/api.js" async defer></script>
+
+    <link rel="stylesheet" href="/fonts/inter-variable.css" />
+    <link rel="stylesheet" href="/fonts/brandon-grotesque.css" />
+    <link rel="stylesheet" href="/fonts/runescape-chat-bold-07.css" />
+
+    <style>
+      html,
+      body {
+        scrollbar-width: thin;
+        scrollbar-color: var(--scrollbar-thumb, rgba(255, 255, 255, 0.42))
+          var(--scrollbar-track, rgba(0, 0, 0, 0));
+        overflow-x: hidden;
+      }
+
+      ::-webkit-scrollbar {
+        width: 10px;
+        margin-top: 60px;
+      }
+      ::-webkit-scrollbar-track {
+        background: var(--scrollbar-track, rgba(0, 0, 0, 0));
+      }
+      ::-webkit-scrollbar-thumb {
+        background: var(--scrollbar-thumb, rgba(255, 255, 255, 0.42));
+        border-radius: 999px;
+        border: 2px solid transparent;
+        background-clip: padding-box;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: var(--scrollbar-thumb-hover, rgba(255, 255, 255, 0.62));
+      }
+    </style>
+  </head>
+  <body style="margin: 0; background-color: #000000;">
+    <noscript>Javascript is required for this application to run.</noscript>
+
+    <div id="mount"></div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

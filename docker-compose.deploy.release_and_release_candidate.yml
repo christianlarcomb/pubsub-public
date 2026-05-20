@@ -1,0 +1,383 @@
+# Copyright (C) 2022-2026 PubSub Global Inc. All rights reserved.
+# Created by: Christian Larcomb
+# This file is part of PubSub and is licensed under the GNU AGPLv3.
+# See the LICENSE file in the root directory or <https://www.gnu.org/licenses/>.
+#
+# Deployment Docker Compose Configuration (registry images, release-family)
+# - Used on the OCI host for both release and release-candidate tags
+# - Mirrors the shared strict release-family compose file as closely as possible
+# - Key difference: images are pulled from a remote registry (CI_REGISTRY_IMAGE/CI_COMMIT_TAG)
+
+name: pubsub-deploy
+
+services:
+
+  # Reverse Character
+  proxy:
+    container_name: proxy
+    image: ${CI_REGISTRY_IMAGE}/proxy:${CI_COMMIT_TAG}
+    restart: "on-failure:3"
+    env_file:
+      - /opt/configs/pubsub/proxy/.env
+    environment:
+      # Client Application
+      - API_CLIENT_ADDR=client
+      - API_CLIENT_PORT=80
+      # API Central Processing Service
+      - API_CORE_ADDR=core
+      - API_CORE_PORT=43000
+      # Communications and Sessions
+      - API_STREAM_ADDR=stream
+      - API_STREAM_PORT=43010
+      - API_SESSION_ADDR=session
+      - API_SESSION_PORT=43050
+      - API_CHAT_ADDR=chat
+      - API_CHAT_PORT=43060
+      # Content Delivery Node
+      - API_CDN_ADDR=cdn
+      - API_CDN_PORT=43090
+      # PayIn Exposed Endpoint (for Stripe webhook)
+      - API_PAYIN_ADDR=payin
+      - API_PAYIN_PORT=43070
+    volumes:
+      # Mount explicit cert/key files to ensure we use the intended material.
+      # Source filenames are created by CI bundle: deploy_to_oci.sh decodes DEPLOY_SSL_* into these files.
+      - /opt/configs/pubsub/proxy/certs/cloudflare.cert.pem:/etc/ssl/certs/cert.pem:ro
+      - /opt/configs/pubsub/proxy/certs/cloudflare.cert.key:/etc/ssl/certs/key.pem:ro
+      # - "${EB_LOG_BASE_DIR}/proxy:/var/log/nginx"
+    ports:
+      # Primary shared HTTPS edge for the client app and public service subdomains.
+      - "443:443"
+
+      # Private/VPN-only direct ports. Keep these off the public OCI subnet.
+      - "43001:43000" # core
+      - "43011:43010" # stream
+      - "43051:43050" # session
+      - "43061:43060" # chat
+      - "43091:43090" # cdn
+    depends_on:
+      # Front-end dependencies
+      client:
+        condition: service_healthy
+      # Back-end dependencies
+      mdbin:
+        condition: service_healthy
+      crypto:
+        condition: service_healthy
+      session:
+        condition: service_healthy
+      payin:
+        condition: service_healthy
+      stream:
+        condition: service_healthy
+      core:
+        condition: service_healthy
+    networks:
+      - client
+      - backend
+    healthcheck:
+      # Use DNS (service name) to match the healthcheck style used across services.
+      test: ["CMD", "sh", "-c", "curl -fk https://proxy:443/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+# --- cli ---
+
+  # React Application
+  client:
+    container_name: client
+    image: ${CI_REGISTRY_IMAGE}/client:${CI_COMMIT_TAG}
+    restart: "on-failure:3"
+    env_file:
+      - /opt/configs/pubsub/client/.env
+    networks:
+      - client
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f http://client:80 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+# --- api ---
+
+  # API | Central Processing Service
+  core:
+    container_name: core
+    image: ${CI_REGISTRY_IMAGE}/core:${CI_COMMIT_TAG}
+    restart: "on-failure:3"
+    env_file:
+      - /opt/configs/pubsub/api/core/.env
+    environment:
+      - API_CORE_ADDR=core
+      - API_MDBIN_ADDR=mdbin
+      - API_CRYPTO_ADDR=crypto
+      - API_PAYIN_ADDR=payin
+      - API_CDNIN_ADDR=cdnin
+      - API_SESSION_ADDR=session
+      - API_CHAT_ADDR=chat
+      - API_STREAM_ADDR=stream
+    depends_on:
+      mdbin:
+        condition: service_healthy
+      crypto:
+        condition: service_healthy
+      session:
+        condition: service_healthy
+      payin:
+        condition: service_healthy
+      stream:
+        condition: service_healthy
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f http://core:43000/api/v1/core/healthcheck/all || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # API | Cryptographic Service
+  crypto:
+    container_name: crypto
+    image: ${CI_REGISTRY_IMAGE}/crypto:${CI_COMMIT_TAG}
+    restart: "on-failure:3"
+    env_file:
+      - /opt/configs/pubsub/api/crypto/.env
+    environment:
+      - API_CRYPTO_ADDR=crypto
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: ${API_MS_SECURE_KEY:-}' http://crypto:43030/api/v1/crypto/healthcheck || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # API | Session Management Service
+  session:
+    container_name: session
+    image: ${CI_REGISTRY_IMAGE}/session:${CI_COMMIT_TAG}
+    restart: "on-failure:3"
+    env_file:
+      - /opt/configs/pubsub/api/session/.env
+    environment:
+      - API_STREAM_ADDR=stream
+      - API_MDBIN_ADDR=mdbin
+      - API_CRYPTO_ADDR=crypto
+      - API_CDNIN_ADDR=cdnin
+      - API_SESSION_ADDR=session
+      - API_CHAT_ADDR=chat
+      - API_PAYIN_ADDR=payin
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: ${API_MS_SECURE_KEY:-}' http://session:43050/api/v1/session/healthcheck/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # API | Stream Service
+  stream:
+    container_name: stream
+    image: ${CI_REGISTRY_IMAGE}/stream:${CI_COMMIT_TAG}
+    # Avoid restart storms on failure (stream can hard-fail in ways that thrash host memory/CPU).
+    restart: "on-failure:3"
+    env_file:
+      - /opt/configs/pubsub/api/stream/.env
+    environment:
+      - API_STREAM_ADDR=stream
+      - API_CRYPTO_ADDR=crypto
+      - API_SESSION_ADDR=session
+      - API_MDBIN_ADDR=mdbin
+      - SFU_RTC_MIN=45000
+      - SFU_RTC_MAX=45100
+    ports:
+      - 45000-45100:45000-45100/udp
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: ${API_MS_SECURE_KEY:-}' http://stream:43010/api/v1/stream/healthcheck/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # API | MDB Interface
+  mdbin:
+    container_name: mdbin
+    image: ${CI_REGISTRY_IMAGE}/mdbin:${CI_COMMIT_TAG}
+    restart: "on-failure:3"
+    env_file:
+      - /opt/configs/pubsub/api/mdbin/.env
+    environment:
+      - API_MDBIN_ADDR=mdbin
+      - API_CRYPTO_ADDR=crypto
+      - API_MDB_ADDR=mdb
+      - API_MDB_USER_LIMIT=${API_MDB_USER_LIMIT:-100}
+      - API_REDIS_ADDR=redis
+      - API_REDIS_PORT=6379
+    depends_on:
+      mdb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - backend
+      - interface
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: ${API_MS_SECURE_KEY:-}' http://mdbin:43020/api/v1/mdbin/healthcheck || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # API | Content Delivery Network Interface
+  cdnin:
+    container_name: cdnin
+    image: ${CI_REGISTRY_IMAGE}/cdnin:${CI_COMMIT_TAG}
+    restart: "on-failure:3"
+    env_file:
+      - /opt/configs/pubsub/api/cdnin/.env
+    environment:
+      - API_CDNIN_ADDR=cdnin
+      - API_CDN_ADDR=cdn
+    depends_on:
+      cdn:
+        condition: service_healthy
+    networks:
+      - backend
+      - interface
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: ${API_MS_SECURE_KEY:-}' http://cdnin:43040/api/v1/cdnin/healthcheck || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # API | Chat Service
+  chat:
+    container_name: chat
+    image: ${CI_REGISTRY_IMAGE}/chat:${CI_COMMIT_TAG}
+    restart: "on-failure:3"
+    env_file:
+      - /opt/configs/pubsub/api/chat/.env
+    environment:
+      - API_CHAT_ADDR=chat
+      - API_CRYPTO_ADDR=crypto
+      - API_SESSION_ADDR=session
+      - API_MDBIN_ADDR=mdbin
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: ${API_MS_SECURE_KEY:-}' http://chat:43060/api/v1/chat/healthcheck/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # API | Transactionary Service
+  payin:
+    container_name: payin
+    image: ${CI_REGISTRY_IMAGE}/payin:${CI_COMMIT_TAG}
+    restart: "on-failure:3"
+    env_file:
+      - /opt/configs/pubsub/api/payin/.env
+    environment:
+      - API_MDBIN_ADDR=mdbin
+      - API_CRYPTO_ADDR=crypto
+      - API_SESSION_ADDR=session
+      - API_PAYIN_ADDR=payin
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: ${API_MS_SECURE_KEY:-}' http://payin:43070/api/v1/payin/healthcheck/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # --- Semi-External Services ---
+
+  # API | Redis durable message stream buffer
+  redis:
+    container_name: redis
+    image: redis:7-alpine
+    restart: "on-failure:3"
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes:
+      - pubsub-redis-data:/data
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # API | MongoDB (MDB)
+  mdb:
+    container_name: mdb
+    image: ${CI_REGISTRY_IMAGE}/mdb:${CI_COMMIT_TAG}
+    restart: "on-failure:3"
+    env_file:
+      - /opt/configs/pubsub/api/mdb/.env
+    environment:
+      - MONGOD_EXTRA_ARGS=--wiredTigerCacheSizeGB=0.6
+    volumes:
+      - pubsub-mdb-data:/home/mongodb
+      - /opt/configs/pubsub/api/mdb/auth/security.keyfile:/usr/src/app/auth/security.keyfile:ro
+    networks:
+      - interface
+    healthcheck:
+      test: ["CMD", "sh", "-c", "mongosh --quiet --port 43080 --eval \"db.runCommand({ ping: 1 }).ok\" | grep -qx 1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # API | Content Delivery Network (CDN)
+  cdn:
+    container_name: cdn
+    image: ${CI_REGISTRY_IMAGE}/cdn:${CI_COMMIT_TAG}
+    restart: "on-failure:3"
+    env_file:
+      - /opt/configs/pubsub/api/cdn/.env
+    environment:
+      - API_CDN_ADDR=cdn
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    volumes:
+      - pubsub-ugc:/pubsub-ugc
+      - pubsub-ugc-sequestered:/pubsub-ugc-sequestered
+      - pubsub-logs:/pubsub-ugc-sequestered/logs
+    networks:
+      - interface
+      - backend
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f -H 'ms-secure-key: ${API_MS_SECURE_KEY:-}' http://cdn:43090/api/v1/cdn/healthcheck/ || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  pubsub-mdb-data:
+  pubsub-redis-data:
+  pubsub-ugc:
+  pubsub-ugc-sequestered:
+  pubsub-logs:
+
+networks:
+  client:
+    driver: "bridge"
+  backend:
+    driver: "bridge"
+  interface:
+    driver: "bridge"
